@@ -78,6 +78,10 @@ que la ventana, y solo envía los párrafos que cambian. Cada sesión ve únicam
   modelos cargados.
 - **Una función privada de macOS:** `audio/apps.rs` usa `responsibility_get_pid_responsible_for_pid` para saber a qué app
   pertenece cada proceso de audio. No hay equivalente público, y una versión futura de macOS podría cambiarla.
+- **Windows no entrega el sonido de todas las apps:** con Teams, el *process loopback* da ceros válidos, sin la marca de
+  silencio. `audio/src/windows/apps.rs` mide cada segundo el nivel de las sesiones de la app (`IAudioMeterInformation`). Si dos
+  veces seguidas suena sin que llegue nada, pasa al *loopback* de la salida donde suena más fuerte, que trae también lo demás
+  que suene ahí.
 
 ## De dónde viene
 

@@ -35,6 +35,11 @@ En `~/Library/Application Support/Transcriber` (en Windows, `%APPDATA%\Transcrib
 
 Nada de esto se cifra aparte: lo protege tu cuenta de macOS y FileVault, si lo usas.
 
+## Lo que suena en otras apps
+
+Con «App o sistema» se graba solo la app elegida. En Windows, si la app no entrega su sonido, como Teams, se graba la salida
+por donde suena: también otras apps y los avisos que suenen ahí mientras tanto. Ver [Windows](windows.md#transcribir-una-reunión-de-teams).
+
 ## Tu micrófono
 
 Se escucha cuando grabas con la fuente «Micrófono» y, al grabar una app o una pestaña, solo mientras esa app lo usa, como en una llamada.
