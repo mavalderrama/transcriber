@@ -33,7 +33,8 @@ micrófono, las apps y las pestañas. Los archivos y podcasts conservan su nombr
 - **Desactivarlo:** Ajustes › General › «Poner nombre a las grabaciones al terminar».
 
 Lo hace el modelo de lenguaje de macOS, en tu Mac, y necesita Apple Intelligence activado. Puede ser impreciso, y de las llamadas largas solo lee
-fragmentos repartidos. Si se dijo muy poco o no hay un tema claro, se queda el nombre que tenía.
+fragmentos repartidos. Si se dijo muy poco o no hay un tema claro, se queda el nombre que tenía. En [Windows](../windows.md) no
+existe: las grabaciones se quedan con su nombre.
 
 ## Retomar
 

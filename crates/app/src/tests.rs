@@ -4,6 +4,7 @@ mod folders;
 mod programs;
 
 use crate::document::{Document, Sound};
+use crate::platform::KEYS;
 use crate::settings::{self, Source, View};
 use crate::skins::{self, Incoming, Side};
 use crate::ui::appearance::{AppearancePage, offer};
@@ -205,7 +206,7 @@ fn the_library_is_opened_searched_and_renamed(cx: &mut TestAppContext) {
 
     // the title, in place
     s.click("title");
-    s.press("cmd-a");
+    s.press("secondary-a");
     s.type_in("Clase de historia");
     s.press("enter");
     assert_eq!(s.titles(), ["Reunión", "Clase de historia"]);
@@ -215,11 +216,11 @@ fn the_library_is_opened_searched_and_renamed(cx: &mut TestAppContext) {
     s.press("escape");
     assert_eq!(s.shown().as_deref(), Some("Clase de historia"));
 
-    s.press("cmd-f");
+    s.press(KEYS.find);
     s.type_in("presupuesto");
     s.settle();
     assert_eq!(s.titles(), ["Reunión"]);
-    s.press("cmd-n");
+    s.press(KEYS.new);
     assert_eq!(s.shown(), None);
 }
 
@@ -230,13 +231,13 @@ fn panels_and_views_answer_to_the_keyboard(cx: &mut TestAppContext) {
     s.click_at(("entry", 0));
     let state = |s: &mut Screen| s.with(|_, cx| (settings::get(cx).sidebar, settings::get(cx).inspector));
     assert_eq!(state(&mut s), (true, false));
-    s.press("alt-cmd-s");
-    s.press("alt-cmd-i");
+    s.press(KEYS.sidebar);
+    s.press(KEYS.inspector);
     assert_eq!(state(&mut s), (false, true));
-    s.press("alt-cmd-s");
+    s.press(KEYS.sidebar);
     s.click("timeline");
     assert_eq!(s.with(|_, cx| settings::get(cx).view), View::Timeline);
-    s.press("cmd-shift-c");
+    s.press(KEYS.copy_text);
     let copied = s.cx.read_from_clipboard().and_then(|c| c.text()).unwrap();
     assert!(copied.contains("presupuesto"), "{copied}");
 }
@@ -348,7 +349,7 @@ fn keys_meant_for_a_field_stay_there(cx: &mut TestAppContext) {
     keep("a", "Reunión", "el presupuesto sube.", 10);
     let mut s = Screen::open(cx, true);
     s.click_at(("entry", 0));
-    s.press("cmd-f");
+    s.press(KEYS.find);
     s.type_in("el");
     s.press("space");
     s.type_in("pre");

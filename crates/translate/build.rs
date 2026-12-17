@@ -9,6 +9,9 @@ fn output(command: &mut Command) -> String {
 fn main() {
     println!("cargo:rerun-if-changed=src/bridge.swift");
     println!("cargo:rerun-if-changed=src/title.swift");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return; // only macOS has the framework; elsewhere there is no translation
+    }
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let sdk = output(Command::new("xcrun").args(["--sdk", "macosx", "--show-sdk-path"]));
     let status = Command::new("xcrun")

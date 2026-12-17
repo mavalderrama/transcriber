@@ -1,0 +1,2 @@
+# The same line endings everywhere: tests compare files that are built in, and docs that are read.
+* text=auto eol=lf

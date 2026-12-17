@@ -1,6 +1,9 @@
 //! Calls: what the others say comes out of an app, but what the user says goes straight from the microphone into it.
 //! This hears the microphone too, only while that app has it open, and keeps both ends apart but in step.
+//!
+//! Only macOS says which app has a microphone open: elsewhere there's never a call, and the microphone isn't heard.
 use crate::{SAMPLE_RATE, apps, mic};
+#[cfg(target_os = "macos")]
 use cidre::{av, core_audio as ca};
 use sonora::config::EchoCanceller;
 use sonora::{AudioProcessing, Config, StreamConfig};
@@ -43,6 +46,7 @@ impl From<&apps::Target> for Caller {
 
 impl Caller {
     /// Whether an app, by bundle id, is the one the user may be talking through.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fn may_be(&self, app: &str) -> bool {
         match self {
             Self::App(wanted) => app == wanted,
@@ -66,6 +70,7 @@ const BROWSERS: [&str; 10] = [
 ];
 
 /// Whether a call is under way, as far as the Mac knows: the app has a microphone open. Gives the microphones it uses.
+#[cfg(target_os = "macos")]
 pub fn under_way(caller: &Caller) -> Option<Vec<String>> {
     let me = std::process::id() as i32;
     let calling = |p: &&ca::Process| {
@@ -79,6 +84,12 @@ pub fn under_way(caller: &Caller) -> Option<Vec<String>> {
     (!calling.is_empty()).then(|| used.collect())
 }
 
+/// Whether a call is under way: this system doesn't say, so there's never one.
+#[cfg(not(target_os = "macos"))]
+pub fn under_way(_caller: &Caller) -> Option<Vec<String>> {
+    None
+}
+
 /// The microphone among those a call uses; the user's own choice if it can't be told.
 fn microphone(used: &[String], chosen: Option<String>) -> Option<String> {
     which(&mic::list(), used, chosen)
@@ -90,9 +101,16 @@ fn which(all: &[mic::Microphone], used: &[String], chosen: Option<String>) -> Op
 }
 
 /// Whether macOS was told not to let this app hear.
+#[cfg(target_os = "macos")]
 fn is_denied() -> bool {
     let status = av::CaptureDevice::authorization_status_for_media_type(av::MediaType::audio());
     status.is_ok_and(|s| matches!(s, av::AuthorizationStatus::Denied | av::AuthorizationStatus::Restricted))
+}
+
+/// Whether the microphone may not be heard: never asked here, as there's never a call.
+#[cfg(not(target_os = "macos"))]
+fn is_denied() -> bool {
+    false
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,6 +325,24 @@ pub fn join_files(theirs: Receiver<Vec<f32>>, mine: Receiver<Vec<f32>>) -> Recei
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn without_a_call_to_know_of_the_microphone_stays_closed() {
+        for caller in [Caller::Any, Caller::Browser, Caller::App("ms-teams.exe".into())] {
+            assert_eq!(under_way(&caller), None);
+        }
+        assert!(!is_denied());
+        // what the app plays goes through as it is, and the user is never heard
+        let (to, theirs) = channel();
+        let voice = Voice::new(true);
+        let ends = join(theirs, Caller::Any, None, voice.clone());
+        to.send(vec![0.25; FRAME]).unwrap();
+        drop(to);
+        let all: Vec<Ends> = ends.iter().collect();
+        assert_eq!(all, [(vec![0.25; FRAME], vec![])]);
+        assert_eq!(voice.state(), State::NoCall);
+    }
 
     fn tone(n: usize, hz: f32, loud: f32) -> Vec<f32> {
         (0..n).map(|i| loud * (i as f32 * hz * std::f32::consts::TAU / SAMPLE_RATE as f32).sin()).collect()

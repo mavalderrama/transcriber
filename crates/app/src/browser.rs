@@ -22,17 +22,6 @@ pub struct Browser(pub Option<Server>);
 
 impl Global for Browser {}
 
-/// The browsers that can share a tab's sound, by which is most used.
-const ABLE: [&str; 7] = [
-    "com.google.Chrome",
-    "com.microsoft.edgemac",
-    "com.brave.Browser",
-    "company.thebrowser.Browser",
-    "com.vivaldi.Vivaldi",
-    "com.operasoftware.Opera",
-    "org.chromium.Chromium",
-];
-
 pub fn is_on(cx: &App) -> bool {
     cx.try_global::<Browser>().is_some_and(|b| b.0.is_some())
 }
@@ -55,12 +44,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
         Ok(address) => address,
         Err(e) => return window.push_notification(Notification::error(format!("{e:#}")), cx),
     };
-    let opened = cx.background_spawn(async move {
-        ABLE.iter().any(|id| {
-            let open = std::process::Command::new("/usr/bin/open").args(["-b", id, &address]).output();
-            open.is_ok_and(|o| o.status.success())
-        })
-    });
+    let opened = cx.background_spawn(async move { crate::platform::open_in_browser(&address) });
     window
         .spawn(cx, async move |cx| {
             if !opened.await {

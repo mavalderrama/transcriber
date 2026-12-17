@@ -130,7 +130,7 @@ fn a_folder_is_renamed_and_deleted_without_what_it_has(cx: &mut TestAppContext) 
     let rename = |s: &mut Screen, name: &str| {
         s.app(|this, window, cx| this.start_renaming_folder(&work, window, cx));
         s.settle();
-        s.press("cmd-a");
+        s.press("secondary-a");
         s.type_in(name);
         s.press("enter");
     };
@@ -185,7 +185,7 @@ fn the_search_looks_in_every_folder(cx: &mut TestAppContext) {
     let work = s.make_folder("Trabajo");
     s.put("a", Some(&work));
     s.click_at(("folder", 0)); // even if it's folded
-    s.press("cmd-f");
+    s.press(KEYS.find);
     s.type_in("presupuesto");
     s.settle();
     assert_eq!(s.library(), ["--", "Reunión"]);
@@ -358,6 +358,11 @@ fn names_arent_given_if_they_cant_be_or_arent_wanted(cx: &mut TestAppContext) {
     }
     let asked = model(&mut s, Status::Ready, Ok("Recorte de la campaña"));
     s.open_settings(Page::General);
+    if !cfg!(target_os = "macos") {
+        // names come from macOS's language model: elsewhere it's not offered
+        assert!(s.with(|window, _| window.try_find("name-them").is_none()));
+        return;
+    }
     s.click("name-them");
     assert!(!settings::Settings::load().name_them);
     let call = {

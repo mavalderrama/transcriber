@@ -85,7 +85,7 @@ fn a_transcript_is_exported_where_chosen(cx: &mut TestAppContext) {
     for (extension, has) in [("txt", "presupuesto"), ("srt", "-->"), ("json", "\"start\"")] {
         let document = document(&mut s);
         if extension == "txt" {
-            s.press("cmd-e");
+            s.press(KEYS.export);
         } else {
             s.with(|_, cx| document.update(cx, |d, cx| d.export(extension, cx)));
         }
@@ -97,11 +97,11 @@ fn a_transcript_is_exported_where_chosen(cx: &mut TestAppContext) {
     }
     // nowhere, and somewhere it can't be
     let document = document(&mut s);
-    s.press("cmd-e");
+    s.press(KEYS.export);
     s.cx.simulate_new_path_selection(|_| None);
     s.settle();
     assert!(s.with(|_, cx| document.read(cx).problem.as_ref().is_none_or(|p| !p.text.contains("salida"))));
-    s.press("cmd-e");
+    s.press(KEYS.export);
     s.cx.simulate_new_path_selection(|_| Some(to.path().join("no/salida.txt")));
     s.settle();
     assert!(s.with(|_, cx| document.read(cx).problem.as_ref().unwrap().text.contains("salida.txt")));
@@ -194,7 +194,7 @@ fn the_inspector_changes_how_it_looks(cx: &mut TestAppContext) {
     keep("a", "Reunión", "el presupuesto sube.", 10);
     let mut s = Screen::open(cx, true);
     s.click_at(("entry", 0));
-    s.press("alt-cmd-i");
+    s.press(KEYS.inspector);
     s.click("view-tab");
     s.click_at(("columns", 2));
     s.click("larger");
@@ -237,7 +237,7 @@ fn speakers_are_named_joined_and_set_apart(cx: &mut TestAppContext) {
     keep_with_voices("a");
     let mut s = Screen::open(cx, true);
     s.click_at(("entry", 0));
-    s.press("alt-cmd-i");
+    s.press(KEYS.inspector);
     let document = document(&mut s);
     let name =
         |s: &mut Screen, id: usize| s.with(|_, cx| crate::transcript::name(&document.read(cx).shared.read(), id));
@@ -328,18 +328,18 @@ fn files_open_what_was_done_and_ask_for_what_is_missing(cx: &mut TestAppContext)
         language: None,
     }];
     history::save(Entry { complete: true, ..entry }, &Contents { segments, ..Default::default() }).unwrap();
-    s.press("cmd-o");
+    s.press(KEYS.open);
     s.cx.simulate_path_prompt_response(|_| Some(vec![done.clone()]));
     s.settle();
     assert_eq!(s.shown().as_deref(), Some("hecho"));
     assert!(!s.asks());
     // a file to be transcribed needs the model; a cancelled choice does nothing
-    s.press("cmd-o");
+    s.press(KEYS.open);
     s.cx.simulate_path_prompt_response(|_| None);
     s.settle();
     assert!(!s.asks());
     remove_models();
-    s.press("cmd-o");
+    s.press(KEYS.open);
     s.cx.simulate_path_prompt_response(|_| Some(vec![new]));
     s.settle();
     assert!(s.asks() && s.app(|this, _, _| this.running.is_empty()));
@@ -358,7 +358,7 @@ fn doing_it_again_takes_nothing_away_without_a_model(cx: &mut TestAppContext) {
     remove_models();
     let mut s = Screen::open(cx, true);
     s.click_at(("entry", 0));
-    s.press("alt-cmd-i");
+    s.press(KEYS.inspector);
     s.click("info-tab");
     s.click("again");
     assert!(s.asks());
@@ -467,6 +467,11 @@ fn the_users_voice_and_name_are_set(cx: &mut TestAppContext) {
     let _turn = library();
     let mut s = Screen::open(cx, true);
     let page = s.open_settings(Page::General);
+    if !cfg!(target_os = "macos") {
+        // only macOS says which app has the microphone open: there are no calls to be heard in, nor a name for them
+        assert!(s.with(|window, _| window.try_find("my-voice").is_none()));
+        return;
+    }
     s.click("my-voice");
     assert!(!s.with(|_, cx| settings::get(cx).my_voice));
     s.click("my-voice");
@@ -665,10 +670,13 @@ fn what_is_copied_to_connect_works_as_it_is(cx: &mut TestAppContext) {
 
     // the bundled program reads the key by itself: it isn't left around in others' files
     let code = s.copy("copy-code");
-    assert!(code.starts_with("claude mcp add --scope user transcriber -- \"") && code.ends_with("/transcriber-mcp\""));
+    let program = format!("{}transcriber-mcp{}", std::path::MAIN_SEPARATOR, std::env::consts::EXE_SUFFIX);
+    assert!(
+        code.starts_with("claude mcp add --scope user transcriber -- \"") && code.ends_with(&format!("{program}\""))
+    );
     let desktop = s.copy("copy-desktop");
     let read: serde_json::Value = serde_json::from_str(&desktop).unwrap();
-    assert!(read["mcpServers"]["transcriber"]["command"].as_str().unwrap().ends_with("/transcriber-mcp"));
+    assert!(read["mcpServers"]["transcriber"]["command"].as_str().unwrap().ends_with(&program), "{desktop}");
     assert!(!code.contains(&key) && !desktop.contains(&key));
 }
 

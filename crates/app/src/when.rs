@@ -1,4 +1,4 @@
-//! Dates as people say them, in this Mac's time.
+//! Dates as people say them, in this computer's time.
 use crate::i18n::tr;
 
 #[derive(Clone, Copy)]
@@ -17,20 +17,14 @@ pub fn now() -> u64 {
 }
 
 pub fn local(seconds: u64) -> Local {
-    let t = seconds as libc::time_t;
-    // SAFETY: an all-zero tm is valid; the call reads the time and writes the struct.
-    let tm = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        tm
-    };
+    let t = crate::platform::local_time(seconds);
     Local {
-        year: tm.tm_year + 1900,
-        month: tm.tm_mon as usize,
-        day: tm.tm_mday,
-        hour: tm.tm_hour,
-        minute: tm.tm_min,
-        number: (seconds as i64 + tm.tm_gmtoff).div_euclid(86_400),
+        year: t.year,
+        month: t.month,
+        day: t.day,
+        hour: t.hour,
+        minute: t.minute,
+        number: (seconds as i64 + t.offset).div_euclid(86_400),
     }
 }
 

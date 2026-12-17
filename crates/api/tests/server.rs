@@ -151,9 +151,12 @@ fn only_programs_here_with_the_key_get_in() {
     assert_eq!(ask("GET", "/nothing", None).0, 404);
     let log = (w.log.lock().unwrap().0)();
     assert!(log.iter().any(|l| !l.allowed));
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(transcriber_api::key_file()).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(transcriber_api::key_file()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }
 
 #[test]
@@ -215,7 +218,16 @@ fn files_become_jobs_if_they_can_be_transcribed() {
     assert_eq!(ask("GET", "/v1/jobs/j1", None).1["state"], "done");
     assert_eq!(ask("DELETE", "/v1/jobs/j1", None).1["state"], "cancelled");
     assert_eq!(ask("GET", "/v1/jobs/zz", None).0, 404);
-    for (path, status) in [("/etc/passwd", 400), ("nota.m4a", 400), ("/nowhere/a.mp3", 404), ("/tmp", 400)] {
+    // not a sound, not a full path, nothing there, and a folder: in each system's own paths
+    let paths = if cfg!(windows) {
+        [(r"C:\Windows\win.ini", 400), ("nota.m4a", 400), (r"C:\nowhere\a.mp3", 404), (r"C:\Windows", 400)]
+    } else {
+        [("/etc/passwd", 400), ("nota.m4a", 400), ("/nowhere/a.mp3", 404), ("/tmp", 400)]
+    };
+    let (_, refused) = ask("POST", "/v1/jobs", Some(json!({ "path": "nota.m4a" })));
+    let example = if cfg!(windows) { r"such as C:\" } else { "such as /" };
+    assert!(refused["error"].as_str().unwrap().contains(example), "{refused}");
+    for (path, status) in paths {
         assert_eq!(ask("POST", "/v1/jobs", Some(json!({ "path": path }))).0, status, "{path}");
     }
     assert_eq!(ask("POST", "/v1/jobs", Some(json!({ "path": w.file, "language": "zz" }))).0, 400);
@@ -370,4 +382,33 @@ async fn the_bundled_program_says_so_if_the_app_is_off() {
     program.env("TRANSCRIBER_API_PORT", "1");
     let Err(e) = me("Claude").serve(TokioChildProcess::new(program).unwrap()).await else { panic!("connected") };
     assert!(format!("{e:?}").contains("settings"), "{e:?}");
+}
+
+/// On Windows the program opens the app itself, which mustn't write among the program's messages nor read them.
+#[cfg(windows)]
+#[test]
+fn the_app_it_opens_keeps_out_of_its_messages() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let folder = tempfile::tempdir().unwrap();
+    let program = folder.path().join("transcriber-mcp.exe");
+    std::fs::copy(env!("CARGO_BIN_EXE_transcriber-mcp"), &program).unwrap();
+    // a stand-in for the app that writes as soon as it starts
+    let system = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+    std::fs::copy(system.join("whoami.exe"), folder.path().join("transcriber.exe")).unwrap();
+    let mut running = Command::new(&program)
+        .env("TRANSCRIBER_API_PORT", "1")
+        .env("TRANSCRIBER_HOME", folder.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let hello =
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "clientInfo": { "name": "t" } } });
+    writeln!(running.stdin.take().unwrap(), "{hello}").unwrap();
+    let out = String::from_utf8(running.wait_with_output().unwrap().stdout).unwrap();
+    let lines: Vec<&str> = out.lines().filter(|l| !l.trim().is_empty()).collect();
+    assert_eq!(lines.len(), 1, "{out}");
+    let answer: Value = serde_json::from_str(lines[0]).unwrap_or_else(|_| panic!("{out}"));
+    assert!(answer["error"]["message"].as_str().unwrap().contains("settings"), "{answer}");
 }

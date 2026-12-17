@@ -1,6 +1,6 @@
 //! The settings window.
 use crate::hub::{hub, use_model};
-use crate::i18n::{fill, size, tr};
+use crate::i18n::{fill, keys, size, tr};
 use crate::measure::{Load, memory};
 use crate::naming::{Naming, why};
 use crate::outside::Api;
@@ -81,15 +81,12 @@ pub fn open(page: Page, cx: &mut App) {
             this.go_to(page, cx);
         });
     }
+    let (titlebar, app_owns_titlebar_drag) = crate::platform::titlebar(tr("Ajustes", "Settings"));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size_of_window(), cx)),
         window_min_size: Some(gpui_kit::size(px(700.), px(440.))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(tr("Ajustes", "Settings").into()),
-            appears_transparent: true,
-            traffic_light_position: Some(point(px(18.), px(18.))),
-        }),
-        app_owns_titlebar_drag: true,
+        titlebar: Some(titlebar),
+        app_owns_titlebar_drag,
         ..Default::default()
     };
     let opening = gpui_kit::open_window(options, cx, move |window, cx| {
@@ -372,8 +369,9 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .gap(theme::space(5.))
-            .child(calls)
-            .child(names)
+            // both are macOS's: the voice through Core Audio, the names from its language model
+            .children(cfg!(target_os = "macos").then_some(calls))
+            .children(cfg!(target_os = "macos").then_some(names))
             .child(heading(tr("ATAJOS", "SHORTCUTS"), cx))
             .child(
                 card(cx).p(theme::space(4.)).gap(theme::space(2.)).children(
@@ -389,7 +387,7 @@ impl SettingsWindow {
                         (tr("Hablantes y detalles", "Speakers and details"), "⌥⌘I"),
                         (tr("Pantalla completa", "Full screen"), "⌃⌘F"),
                     ]
-                    .map(|(what, key)| fact(what, key, cx)),
+                    .map(|(what, key)| fact(what, keys(key), cx)),
                 ),
             )
     }
@@ -762,7 +760,9 @@ impl SettingsWindow {
         let api = cx.try_global::<Api>();
         let error = api.and_then(|a| a.error.clone());
         let log = api.and_then(|a| a.server.as_ref()).map(|s| s.log()).unwrap_or_default();
-        let program = std::env::current_exe().unwrap_or_default().with_file_name("transcriber-mcp");
+        let program = std::env::current_exe()
+            .unwrap_or_default()
+            .with_file_name(format!("transcriber-mcp{}", std::env::consts::EXE_SUFFIX));
         let program = program.display().to_string();
         let address = format!(
             "http://127.0.0.1:{}",

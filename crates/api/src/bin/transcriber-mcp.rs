@@ -27,9 +27,30 @@ fn is_up() -> bool {
 }
 
 /// The app that this program is inside of.
+#[cfg(target_os = "macos")]
 fn app() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Into::into)
+}
+
+/// The app that this program is next to.
+#[cfg(windows)]
+fn app() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.with_file_name("transcriber.exe")).filter(|p| p.is_file())
+}
+
+/// Opens the app without bringing it to the front.
+fn open(app: &std::path::Path) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/open").arg("-g").arg(app).status();
+    // the app's own input and output stay apart from this program's, which are its messages with the client
+    #[cfg(windows)]
+    let _ = std::process::Command::new(app)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 
 /// Opens the app behind the others, if it isn't open, and waits for it to answer.
@@ -38,7 +59,7 @@ fn wake() -> Result<(), String> {
         return Ok(());
     }
     if let Some(app) = app() {
-        let _ = std::process::Command::new("/usr/bin/open").arg("-g").arg(app).status();
+        open(&app);
         let since = Instant::now();
         while since.elapsed() < OPENING {
             if is_up() {

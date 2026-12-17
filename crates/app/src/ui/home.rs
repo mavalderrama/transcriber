@@ -1,6 +1,6 @@
 //! The start screen: what to transcribe, and little else.
 use crate::browser;
-use crate::i18n::{fill, tr};
+use crate::i18n::{fill, keys, tr};
 use crate::settings::{self, Source};
 use crate::skins::Home;
 use crate::ui::theme::{self, icon};
@@ -146,7 +146,7 @@ impl Workspace {
                 } else {
                     tr("Empezar a grabar", "Start recording")
                 })
-                .tooltip("⌘R")
+                .tooltip(keys("⌘R"))
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, window, cx| this.start(Start::Live(source), window, cx)))
         };
@@ -223,7 +223,7 @@ impl Workspace {
                                     .primary()
                                     .icon(icon("folder-open"))
                                     .label(tr("Elegir archivos…", "Choose files…"))
-                                    .tooltip("⌘O")
+                                    .tooltip(keys("⌘O"))
                                     .on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx))),
                             )
                             .child(
@@ -482,7 +482,11 @@ pub fn tab_steps(cx: &App) -> impl IntoElement + use<> {
 /// Shows the extension's folder, to load it in Chrome.
 fn show_extension(cx: &App) {
     let exe = std::env::current_exe().unwrap_or_default();
-    let bundled = exe.parent().and_then(|p| p.parent()).map(|p| p.join("Resources/extension"));
+    // in the app's Resources on macOS, next to the program on Windows
+    let bundled = match cfg!(target_os = "macos") {
+        true => exe.parent().and_then(|p| p.parent()).map(|p| p.join("Resources/extension")),
+        false => exe.parent().map(|p| p.join("extension")),
+    };
     let source = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../extension"));
     cx.reveal_path(&bundled.filter(|p| p.is_dir()).unwrap_or(source));
 }

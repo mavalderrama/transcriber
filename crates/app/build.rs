@@ -21,7 +21,11 @@ fn main() {
         found.retain(|f| !f.file_name().unwrap().to_string_lossy().starts_with('.'));
         let lines: String = found
             .iter()
-            .map(|f| format!("({:?}, include_bytes!({f:?})),\n", f.strip_prefix(&assets).unwrap().to_str().unwrap()))
+            // the names always with `/`, as they are asked for, whatever the system's separator
+            .map(|f| {
+                let name = f.strip_prefix(&assets).unwrap().to_str().unwrap().replace('\\', "/");
+                format!("({name:?}, include_bytes!({f:?})),\n")
+            })
             .collect();
         code += &format!("pub static {name}: &[(&str, &[u8])] = &[\n{lines}];\n");
     }

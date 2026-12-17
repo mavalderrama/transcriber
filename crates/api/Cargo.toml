@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow = "1"
+getrandom = { version = "0.3", features = ["std"] }
 axum = "0.8"
 rmcp = { version = "3", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
 schemars = "1"

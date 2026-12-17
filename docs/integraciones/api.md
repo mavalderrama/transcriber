@@ -37,7 +37,8 @@ página siguiente con ese `offset`.
 | `GET /v1/jobs/{id}` | Estado: `running`, `done`, `failed` o `cancelled` |
 | `DELETE /v1/jobs/{id}` | Cancela |
 
-`language` es opcional. Las tareas se olvidan al cerrar la app; las transcripciones no.
+`language` es opcional. La ruta tiene que ser completa; en Windows, como `C:\\Users\\ana\\reunion.m4a` (en JSON, cada `\` va
+doble). Las tareas se olvidan al cerrar la app; las transcripciones no.
 
 ### Grabar
 | Ruta | Qué hace |

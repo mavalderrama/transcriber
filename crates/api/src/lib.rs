@@ -10,8 +10,9 @@ mod tools;
 use anyhow::{Context, Result};
 use serde::Serialize;
 use std::collections::VecDeque;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener};
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -205,7 +206,7 @@ pub fn key() -> Result<String> {
 /// Replaces the key: programs with the old one no longer get in.
 pub fn new_key() -> Result<String> {
     let mut bytes = [0; 24];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    getrandom::fill(&mut bytes)?;
     let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     write_private(&key_file(), &key)?;
     Ok(key)
@@ -215,7 +216,13 @@ fn write_private(path: &Path, text: &str) -> Result<()> {
     std::fs::create_dir_all(path.parent().context("no folder")?)?;
     let partial = path.with_extension("tmp");
     let _ = std::fs::remove_file(&partial);
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&partial)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    // on Windows the folder, in the user's profile, is already theirs alone
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(&partial)?;
+    #[cfg(unix)]
     file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     file.write_all(text.as_bytes())?;
     std::fs::rename(partial, path)?;

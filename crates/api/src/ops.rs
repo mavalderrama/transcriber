@@ -137,7 +137,7 @@ pub struct Page {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct TranscribeRequest {
-    /// The full path of an audio or video file on this Mac.
+    /// The full path of an audio or video file on this computer: `/Users/…` on macOS, `C:\Users\…` on Windows.
     pub path: String,
     /// The two-letter code of its language. Detected if left out.
     pub language: Option<String>,
@@ -431,7 +431,8 @@ pub fn check_path(path: &str) -> Answer<PathBuf> {
         None => PathBuf::from(path),
     };
     if !path.is_absolute() {
-        return Err(Refusal::new(400, "the path must be a full one, starting with /"));
+        let example = if cfg!(windows) { r"C:\Users\ana\call.m4a" } else { "/Users/ana/call.m4a" };
+        return Err(Refusal::new(400, format!("the path must be a full one, such as {example}")));
     }
     let known =
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| SOUND.iter().any(|s| e.eq_ignore_ascii_case(s)));

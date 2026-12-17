@@ -6,16 +6,37 @@ publish.workspace = true
 
 [dependencies]
 anyhow = "1"
-cidre = { version = "0.30", default-features = false, features = ["core_audio", "cat", "cf", "cm", "ns", "av", "async", "macos_26_0"] }
 cpal = "0.18"
-pollster = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sonora = "0.3"
 tungstenite = "0.28"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+cidre = { version = "0.30", default-features = false, features = ["core_audio", "cat", "cf", "cm", "ns", "av", "async", "macos_26_0"] }
+pollster = "0.4"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSRunningApplication", "libc"] }
 objc2-foundation = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+symphonia = { version = "0.5", default-features = false, features = ["aac", "adpcm", "alac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+url = "2"
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Media_Core",
+    "Media_Playback",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+] }
 
 [dev-dependencies]
 hound = "3"

@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
@@ -354,7 +353,7 @@ impl Store {
             let all = self.speech().into_iter().chain([VOICE_MODEL.clone()]).filter(|m| self.is_stored(m));
             let all: Vec<Model> = all.filter(|m| !new.join(&m.file).exists()).collect();
             let total: u64 = all.iter().map(|m| m.bytes).sum();
-            let elsewhere = fs::metadata(&new)?.dev() != fs::metadata(&from)?.dev();
+            let elsewhere = !same_disk(&new, &from)?;
             ensure!(
                 !elsewhere || free_space(&new).is_none_or(|f| f > total),
                 "there isn't enough space in {}",
@@ -461,7 +460,33 @@ fn inspect(path: &Path) -> Result<Details> {
     })
 }
 
+/// Whether two folders are on the same disk, so that moving between them takes no space.
+#[cfg(unix)]
+fn same_disk(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(fs::metadata(a)?.dev() == fs::metadata(b)?.dev())
+}
+
+/// Whether two folders are on the same disk, so that moving between them takes no space.
+#[cfg(windows)]
+fn same_disk(a: &Path, b: &Path) -> std::io::Result<bool> {
+    let disk =
+        |p: &Path| fs::canonicalize(p).map(|p| p.components().next().map(|c| c.as_os_str().to_ascii_lowercase()));
+    Ok(disk(a)? == disk(b)?)
+}
+
 /// The space left where a folder is.
+#[cfg(windows)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    let path = windows::core::HSTRING::from(folder);
+    let mut free = 0u64;
+    // SAFETY: the call reads the path and writes the one number asked for.
+    unsafe { windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(&path, Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// The space left where a folder is.
+#[cfg(unix)]
 pub fn free_space(folder: &Path) -> Option<u64> {
     let path = std::ffi::CString::new(folder.to_str()?).ok()?;
     // SAFETY: an all-zero statfs is valid; the call reads the path and writes the struct.

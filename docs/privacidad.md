@@ -19,7 +19,7 @@ transcripciones va a su proveedor.
 
 ## Qué se guarda
 
-En `~/Library/Application Support/Transcriber`:
+En `~/Library/Application Support/Transcriber` (en Windows, `%APPDATA%\Transcriber`):
 
 | Elemento | Contenido |
 |---|---|

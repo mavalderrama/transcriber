@@ -1,5 +1,7 @@
 # Compilar y firmar
 
+Para Windows, mira [Windows](../windows.md#compilar).
+
 ## Requisitos
 
 - macOS 26 o posterior, en un Mac con Apple Silicon.

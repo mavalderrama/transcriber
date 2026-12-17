@@ -170,9 +170,8 @@ pub fn change(cx: &mut App, f: impl FnOnce(&mut Settings)) {
 
 /// Eight random digits.
 pub fn new_code() -> std::io::Result<String> {
-    use std::io::Read;
     let mut bytes = [0; 8];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    getrandom::fill(&mut bytes)?;
     Ok(format!("{:08}", u64::from_ne_bytes(bytes) % 100_000_000))
 }
 

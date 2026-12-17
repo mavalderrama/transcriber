@@ -112,8 +112,7 @@ impl Workspace {
             finish_saving();
             // everything is on disk. A normal exit would have the engine tear down the GPU under models that are still
             // loaded or at work, which aborts.
-            // SAFETY: ends the process without running exit handlers, which is the point.
-            unsafe { libc::_exit(0) };
+            crate::platform::exit_now();
             #[allow(unreachable_code)]
             async {}
         })

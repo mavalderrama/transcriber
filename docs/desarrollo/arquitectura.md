@@ -5,13 +5,13 @@
 | Parte | Qué hace |
 |---|---|
 | `crates/core` | Lógica pura, sin interfaz ni macOS: modo en vivo, cortes, hablantes, maquetación, exportación |
-| `crates/audio` | Micrófonos, audio de apps, pestañas, lectura de archivos y reproducción |
+| `crates/audio` | Micrófonos, audio de apps, pestañas, lectura de archivos y reproducción. Lo de Windows, en `src/windows` |
 | `crates/engine` | Modelos y su carpeta, reconocimiento, sesiones, historial y podcasts |
 | `obsidian` | Plugin de Obsidian, en TypeScript. Usa la API; `agents/` conecta con Claude Code (`stream-json`) y con los que hablan ACP |
 | `crates/translate` | Puente en Swift con la traducción de Apple y con el modelo de lenguaje de macOS, que sugiere los nombres |
 | `crates/web` | La página para compartir una pestaña: servidor, sesiones y archivos |
 | `crates/api` | API HTTP, servidor MCP y el programa `transcriber-mcp` |
-| `crates/app` | La ventana, con GPUI |
+| `crates/app` | La ventana, con GPUI. Lo que cambia entre sistemas está en `src/platform` |
 | `extension` | La extensión de Chrome |
 
 `core` no depende de ningún otro; `app` depende de todos.
@@ -31,7 +31,7 @@ Cada modelo hace una inferencia a la vez, aunque haya varias transcripciones en 
 
 `audio/call.rs` añade el micrófono mientras la app capturada lo usa. Mantiene las dos pistas a la par, aunque sus relojes difieran, y
 resta de la del usuario lo que sale por los altavoces (AEC3 de WebRTC, con `sonora`). `session::listen` transcribe cada pista por su
-lado con el mismo modelo, y `core/call.rs` las ordena por tiempo y descarta los ecos que queden. Se guarda la mezcla.
+lado con el mismo modelo, y `core/call.rs` las ordena por tiempo y descarta los ecos que queden. Se guarda la mezcla. En Windows no se sabe qué app tiene el micrófono abierto: nunca hay llamada y solo pasa lo que suena.
 
 ## La app
 

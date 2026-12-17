@@ -1,18 +1,22 @@
-//! Translates and gives titles for real, if this Mac can.
+//! Translates and gives titles for real, if this Mac can. Elsewhere, that there are neither.
+#[cfg(target_os = "macos")]
 use transcriber_core::title::{clean, excerpt, shrinking};
 use transcriber_translate::title;
 use transcriber_translate::{Status, status, translate};
 
+#[cfg(target_os = "macos")]
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFRunLoopRun();
 }
 
+#[cfg(target_os = "macos")]
 fn check() {
     titles();
     translations();
 }
 
+#[cfg(target_os = "macos")]
 fn titles() {
     if title::status(Some("es")) != title::Status::Ready {
         return println!("skipped: there are no titles on this Mac ({:?})", title::status(Some("es")));
@@ -30,6 +34,7 @@ fn titles() {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn translations() {
     assert_eq!(status("en", "el"), Status::Unsupported);
     if status("en", "es") != Status::Installed {
@@ -40,6 +45,15 @@ fn translations() {
     println!("translated: {out:?}");
 }
 
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    assert_eq!(status("en", "es"), Status::Unsupported);
+    assert!(translate("en", "es", &["Good morning.".into()]).is_err());
+    assert_eq!(title::status(Some("es")), title::Status::Unsupported);
+    assert!(title::suggest("es", "Ana: hola").is_err());
+}
+
+#[cfg(target_os = "macos")]
 fn main() {
     std::thread::spawn(|| std::process::exit(i32::from(std::panic::catch_unwind(check).is_err())));
     // SAFETY: called once, on the main thread; the process ends from the other thread.

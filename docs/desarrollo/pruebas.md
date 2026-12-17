@@ -32,6 +32,8 @@ cambiarlo. La regla completa está en [`.claude/rules/tdd.md`](../../.claude/rul
 | `crates/app/src/tests/programs.rs` | Lo que hace la app cuando un programa le pide transcribir, seguir o cancelar una tarea, poner nombres o detener una grabación |
 | `crates/app/src/translation.rs` | Qué frases se traducen y qué pasa con cada respuesta de macOS |
 | `crates/translate/tests` | Traducción y nombres con los modelos reales de macOS; se saltan si no están |
+| `crates/audio/src/windows` | En Windows: a qué app pertenece cada proceso (Teams y sus vistas web, Chrome y sus ayudantes), lo que se pide a Windows para escuchar una app, la lectura de archivos y el reproductor |
+| `crates/app/src/platform/windows.rs` | En Windows: los textos y atajos, la hora local, el idioma y las fuentes |
 
 Algunas solo se ejecutan si se piden:
 
@@ -49,6 +51,9 @@ Ningún test abre el micrófono, graba la Mac, hace sonar nada ni usa tus datos.
 - Una pestaña en Chrome, con la página y con la extensión.
 - El plugin en Obsidian: importar, resumir, preguntar y conceder o denegar un permiso, con Claude Code y con Hermes.
 - Los permisos de macOS, al aceptarlos y al rechazarlos.
+- En Windows: una reunión real de Teams (con la app abierta antes y después de empezar), una app que se cierra y se vuelve a
+  abrir mientras graba, todo el sistema, el micrófono, la reproducción a otra velocidad y abrir la app desde
+  `transcriber-mcp.exe`. Que ni los ajustes ni el menú de una grabación ofrezcan tu voz en las llamadas o sugerir un nombre.
 
 ## Probar sin la interfaz
 

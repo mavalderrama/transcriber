@@ -1,4 +1,5 @@
-//! What the app keeps on disk, under `~/Library/Application Support/Transcriber`.
+//! What the app keeps on disk: under `~/Library/Application Support/Transcriber` on macOS, `%APPDATA%\Transcriber` on
+//! Windows.
 use anyhow::{Context, Result};
 use serde::{Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
@@ -8,6 +9,10 @@ pub fn folder() -> PathBuf {
         return dir.into();
     }
     let home = std::env::home_dir().unwrap_or_default();
+    if cfg!(windows) {
+        let roaming = std::env::var_os("APPDATA").map_or_else(|| home.join("AppData").join("Roaming"), Into::into);
+        return roaming.join("Transcriber");
+    }
     home.join("Library/Application Support/Transcriber")
 }
 

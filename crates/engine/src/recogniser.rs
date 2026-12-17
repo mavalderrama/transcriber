@@ -104,7 +104,10 @@ impl Recogniser {
 
     pub fn open(path: &Path, device: Device) -> Result<Self> {
         let backend = match device {
-            Device::Gpu => Backend::Metal,
+            Device::Gpu if cfg!(target_os = "macos") => Backend::Metal,
+            Device::Gpu if cfg!(feature = "vulkan") => Backend::Vulkan,
+            // the best there is in this build: the CPU, in one without a GPU backend
+            Device::Gpu => Backend::Auto,
             Device::Cpu => Backend::Cpu,
         };
         let options = ModelOptions { backend, ..Default::default() };

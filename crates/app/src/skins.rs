@@ -488,6 +488,8 @@ fn read_folder(folder: &Path) -> Result<Files> {
         for path in in_folder(folder) {
             let about = fs::symlink_metadata(&path)?;
             let name = path.strip_prefix(root)?.to_string_lossy().into_owned();
+            // named with `/`, as inside a zip; on other systems a `\` is part of a name, and is refused
+            let name = if cfg!(windows) { name.replace('\\', "/") } else { name };
             if about.is_dir() {
                 walk(root, &path, left, out)?;
             } else if about.is_file() && belongs(&name) {
@@ -892,9 +894,7 @@ pub enum Added {
 
 /// Puts one of the user's in the Trash, so that it can be had back.
 pub fn discard(path: &Path) -> Result<()> {
-    use objc2_foundation::{NSFileManager, NSString, NSURL};
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-    NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None).map_err(|e| anyhow!("{e}"))
+    crate::platform::trash(path)
 }
 
 // ---- from an address

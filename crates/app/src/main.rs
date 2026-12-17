@@ -1,3 +1,4 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod browser;
 mod document;
 mod fonts;
@@ -7,6 +8,7 @@ mod link;
 mod measure;
 mod naming;
 mod outside;
+mod platform;
 mod settings;
 mod skins;
 #[cfg(test)]
@@ -69,19 +71,20 @@ pub fn begin(cx: &mut App) {
             let _ = window.update(cx, |_, window, _| window.remove_window());
         }
     });
+    let keys = platform::KEYS;
     cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-w", CloseWindow, None),
-        KeyBinding::new("cmd-,", OpenSettings, None),
-        KeyBinding::new("cmd-n", NewTranscript, CONTEXT),
-        KeyBinding::new("cmd-o", OpenFile, CONTEXT),
-        KeyBinding::new("cmd-r", ToggleRecording, CONTEXT),
-        KeyBinding::new("cmd-f", Find, CONTEXT),
-        KeyBinding::new("cmd-e", Export, CONTEXT),
-        KeyBinding::new("cmd-shift-c", CopyText, CONTEXT),
-        KeyBinding::new("alt-cmd-s", ToggleSidebar, CONTEXT),
-        KeyBinding::new("alt-cmd-i", ToggleInspector, CONTEXT),
-        KeyBinding::new("ctrl-cmd-f", ToggleFull, CONTEXT),
+        KeyBinding::new(keys.quit, Quit, None),
+        KeyBinding::new(keys.close, CloseWindow, None),
+        KeyBinding::new(keys.settings, OpenSettings, None),
+        KeyBinding::new(keys.new, NewTranscript, CONTEXT),
+        KeyBinding::new(keys.open, OpenFile, CONTEXT),
+        KeyBinding::new(keys.record, ToggleRecording, CONTEXT),
+        KeyBinding::new(keys.find, Find, CONTEXT),
+        KeyBinding::new(keys.export, Export, CONTEXT),
+        KeyBinding::new(keys.copy_text, CopyText, CONTEXT),
+        KeyBinding::new(keys.sidebar, ToggleSidebar, CONTEXT),
+        KeyBinding::new(keys.inspector, ToggleInspector, CONTEXT),
+        KeyBinding::new(keys.full, ToggleFull, CONTEXT),
         KeyBinding::new("escape", Escape, CONTEXT),
         KeyBinding::new("space", TogglePlay, PLAIN),
         KeyBinding::new("left", Back, PLAIN),
@@ -263,18 +266,6 @@ impl Workspace {
     }
 }
 
-/// Held while the app opens, it's a way out of a skin that can't be used.
-fn option_is_held() -> bool {
-    #[link(name = "CoreGraphics", kind = "framework")]
-    unsafe extern "C" {
-        fn CGEventSourceFlagsState(state: i32) -> u64;
-    }
-    const SESSION: i32 = 0;
-    const OPTION: u64 = 1 << 19;
-    // SAFETY: only reads which modifier keys are down.
-    unsafe { CGEventSourceFlagsState(SESSION) & OPTION != 0 }
-}
-
 fn first_size() -> Size<Pixels> {
     #[cfg(feature = "snapshot")]
     if let Some((w, h)) = std::env::var("TRANSCRIBER_SNAPSHOT_SIZE").ok().as_deref().and_then(|s| s.split_once('x')) {
@@ -286,22 +277,23 @@ fn first_size() -> Size<Pixels> {
 fn main() {
     let app = gpui_kit::application().with_assets(ui::assets::Assets);
     app.on_open_urls(|links| link::OPENED.lock().unwrap_or_else(|e| e.into_inner()).extend(links));
-    if option_is_held() {
+    if platform::reset_key_is_held() {
         theme::start_plain();
     }
     app.run(|cx| {
         begin(cx);
         menus(cx);
+        let (titlebar, app_owns_titlebar_drag) = platform::titlebar("Transcriber");
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, first_size(), cx)),
             window_min_size: Some(size(px(800.), px(520.))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Transcriber".into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(18.), px(18.))),
-            }),
-            app_owns_titlebar_drag: true,
-            window_background: WindowBackgroundAppearance::Blurred,
+            titlebar: Some(titlebar),
+            app_owns_titlebar_drag,
+            window_background: if cfg!(target_os = "macos") {
+                WindowBackgroundAppearance::Blurred
+            } else {
+                WindowBackgroundAppearance::Opaque
+            },
             ..Default::default()
         };
         let opening = gpui_kit::open_window(options, cx, |window, cx| {

@@ -2,16 +2,17 @@
 use std::sync::LazyLock;
 
 static SPANISH: LazyLock<bool> = LazyLock::new(|| {
-    let preferred = || {
-        let first = objc2_foundation::NSLocale::preferredLanguages().firstObject();
-        first.map(|l| l.to_string()).unwrap_or_default()
-    };
-    std::env::var("TRANSCRIBER_LANG").unwrap_or_else(|_| preferred()).starts_with("es")
+    std::env::var("TRANSCRIBER_LANG").unwrap_or_else(|_| crate::platform::preferred_language()).starts_with("es")
 });
 
-/// The text for the system's language.
+/// The text for the system's language, in the system's words.
 pub fn tr(spanish: &'static str, english: &'static str) -> &'static str {
-    if *SPANISH { spanish } else { english }
+    crate::platform::wording(if *SPANISH { spanish } else { english })
+}
+
+/// A keyboard shortcut as this system writes it, from how macOS does.
+pub fn keys(mac: &'static str) -> &'static str {
+    crate::platform::wording(mac)
 }
 
 /// Replaces `{}` in a translated text.

@@ -9,7 +9,8 @@ Elige el micrófono y pulsa «Empezar a grabar» (⌘R).
 
 ### App o sistema
 Captura lo que suena en una app concreta o en toda la Mac. El sonido se sigue oyendo. Con un navegador, capta todas sus
-pestañas a la vez; para una sola, usa la fuente siguiente.
+pestañas a la vez; para una sola, usa la fuente siguiente. En Windows, para una reunión de Teams, mira
+[Windows](../windows.md#transcribir-una-reunión-de-teams).
 
 ### Pestaña de Chrome
 Pulsa «Abrir en Chrome», elige la pestaña en la página que se abre y mira cómo aparece el texto. Los detalles, en [Chrome](../integraciones/chrome.md).
@@ -33,6 +34,7 @@ configurar nada: si la app que grabas está usando el micrófono, Transcriber lo
 - La barra de grabación dice «también tu voz». El botón del micrófono, a su lado, la quita o la vuelve a incluir.
 - Para no incluirla nunca, desactiva «Incluir mi voz en las llamadas» en Ajustes › General.
 - La primera vez, macOS pide permiso para el micrófono.
+- En [Windows](../windows.md) todavía no: se graba solo a los demás.
 
 **Silenciarte en la llamada no siempre te silencia en Transcriber.** Algunas apps siguen usando el micrófono mientras estás en silencio.
 Para decir algo que no quieras grabar, usa el botón de Transcriber.

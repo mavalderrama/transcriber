@@ -1,6 +1,6 @@
 //! Under the words: the whole recording as a wave, and playing it; or, while recording, how it goes.
 use crate::document::{Document, Phase};
-use crate::i18n::tr;
+use crate::i18n::{keys, tr};
 use crate::settings;
 use crate::skins::{Place, Wave};
 use crate::transcript::{clock, fill_quad};
@@ -84,7 +84,7 @@ impl Document {
                     .danger()
                     .icon(icon("square"))
                     .label(tr("Detener", "Stop"))
-                    .tooltip("⌘R")
+                    .tooltip(keys("⌘R"))
                     .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
             )
     }

@@ -146,7 +146,8 @@ impl Document {
                     .child(tab("script", tr("Guion", "Script"), View::Script))
                     .child(tab("timeline", tr("Tiempo", "Timeline"), View::Timeline))
                     .child(div().w(px(1.)).h_4().mx(theme::space(1.)).bg(cx.theme().border))
-                    .child(self.translation_menu(cx))
+                    // the translation is Apple's: there is none elsewhere
+                    .children(cfg!(target_os = "macos").then(|| self.translation_menu(cx)))
                     .child(
                         icon_button("copy", "copy", tr("Copiar el texto  ⇧⌘C", "Copy the text  ⇧⌘C"))
                             .disabled(empty)
@@ -172,10 +173,10 @@ impl Document {
         let fix = problem.fix.map(|fix| {
             let (label, action): (_, fn(&mut App)) = match fix {
                 Fix::MicrophonePermission => (tr("Abrir Ajustes del Sistema", "Open System Settings"), |cx| {
-                    cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+                    cx.open_url(crate::platform::MICROPHONE_SETTINGS);
                 }),
                 Fix::AudioPermission => (tr("Abrir Ajustes del Sistema", "Open System Settings"), |cx| {
-                    cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture");
+                    cx.open_url(crate::platform::AUDIO_SETTINGS);
                 }),
                 Fix::Models => (tr("Ver los modelos", "See the models"), |cx| {
                     crate::ui::settings::open(crate::ui::settings::Page::Models, cx)

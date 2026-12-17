@@ -1,21 +1,16 @@
 //! The fonts there are, by family: GPUI only lists them style by style.
-use objc2::rc::Retained;
-use objc2_foundation::{NSArray, NSString};
 use std::sync::LazyLock;
 
-/// The families on this Mac, in order.
-pub static HERE: LazyLock<Vec<String>> = LazyLock::new(|| {
-    #[link(name = "CoreText", kind = "framework")]
-    unsafe extern "C" {
-        fn CTFontManagerCopyAvailableFontFamilyNames() -> *mut NSArray<NSString>;
-    }
-    // SAFETY: the call takes nothing and returns an array of strings that is ours to release, or null.
-    let names = unsafe { Retained::from_raw(CTFontManagerCopyAvailableFontFamilyNames()) };
-    let mut names: Vec<String> = names.iter().flat_map(|n| n.iter()).map(|n| n.to_string()).collect();
+/// The families on this computer, in order.
+pub static HERE: LazyLock<Vec<String>> = LazyLock::new(|| in_order(crate::platform::font_families()));
+
+/// Each family once, by name, without the system's hidden ones.
+fn in_order(mut names: Vec<String>) -> Vec<String> {
     names.retain(|n| !n.starts_with('.'));
     names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
     names
-});
+}
 
 /// The families in a font's file; none if it's damaged.
 pub fn in_file(bytes: &[u8]) -> Vec<String> {
@@ -30,11 +25,20 @@ pub fn in_file(bytes: &[u8]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HERE, in_file};
+    use super::{HERE, in_file, in_order};
+
+    #[test]
+    fn each_family_is_listed_once_in_order_without_the_hidden_ones() {
+        let found = ["Segoe UI", "arial", ".SF NS", "Georgia", "Segoe UI", "Arial", "Georgia"];
+        let listed = in_order(found.iter().map(|&n| n.to_owned()).collect());
+        assert_eq!(listed, ["arial", "Arial", "Georgia", "Segoe UI"]);
+    }
 
     #[test]
     fn families_are_listed_as_they_are_asked_for() {
-        for name in ["Menlo", "Charter", "Georgia"] {
+        let names: &[&str] =
+            if cfg!(windows) { &["Consolas", "Segoe UI", "Georgia"] } else { &["Menlo", "Charter", "Georgia"] };
+        for &name in names {
             assert!(HERE.iter().any(|f| f == name), "{name}");
         }
         assert!(in_file(b"OTTO and nothing else").is_empty());

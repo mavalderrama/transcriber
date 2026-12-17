@@ -1,6 +1,7 @@
 # Transcriber
 
-App nativa de macOS, en Rust, que transcribe en la propia Mac. Las partes del código están en
+App nativa de macOS, en Rust, que transcribe en la propia Mac. También funciona en Windows: lo que cambia está en
+[docs/windows.md](docs/windows.md). Las partes del código están en
 [docs/desarrollo/arquitectura.md](docs/desarrollo/arquitectura.md).
 
 ## Documentación: siempre al día

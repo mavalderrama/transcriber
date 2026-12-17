@@ -1,6 +1,6 @@
 //! The library: every transcript, in folders or by date, with what is under way on top.
 use crate::hub::{Job, hub};
-use crate::i18n::{fill, size, tr};
+use crate::i18n::{fill, keys, size, tr};
 use crate::settings;
 use crate::transcript::clock;
 use crate::ui::theme::{self, BAR, heading, icon, icon_button};
@@ -360,7 +360,7 @@ impl Workspace {
                             .outline()
                             .icon(icon("plus"))
                             .label(tr("Nueva transcripción", "New transcript"))
-                            .tooltip("⌘N")
+                            .tooltip(keys("⌘N"))
                             .on_click(|_, window, cx| window.dispatch_action(Box::new(NewTranscript), cx)),
                     )
                     .child(Input::new(&self.search).small().prefix(icon("search").small()).cleanable(true)),
@@ -676,7 +676,9 @@ fn entry_row(app: &Entity<Workspace>, index: usize, cx: &mut App) -> AnyElement 
             let delete = PopupMenuItem::new(tr("Borrar…", "Delete…"))
                 .danger()
                 .on_click(move |_, window, cx| a.update(cx, |this, cx| this.ask_to_delete(e.clone(), window, cx)));
-            let menu = menu.item(rename).item(suggest);
+            // names are suggested by macOS's own language model
+            let menu = menu.item(rename);
+            let menu = if cfg!(target_os = "macos") { menu.item(suggest) } else { menu };
             let menu = match back {
                 Some(back) => menu.item(back),
                 None => menu,

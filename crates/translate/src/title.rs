@@ -1,5 +1,7 @@
-//! Titles, from the language model that comes with macOS.
+//! Titles, from the language model that comes with macOS. Other systems have none.
+#[cfg(target_os = "macos")]
 use super::{c, taken};
+#[cfg(target_os = "macos")]
 use std::ffi::c_char;
 use transcriber_core::title::Failure;
 
@@ -16,12 +18,14 @@ pub enum Status {
     Language,
 }
 
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn transcriber_title_status(language: *const c_char) -> i32;
     fn transcriber_title(language: *const c_char, text: *const c_char) -> *mut c_char;
 }
 
 /// Whether there can be titles, in a language or at all.
+#[cfg(target_os = "macos")]
 pub fn status(language: Option<&str>) -> Status {
     let language = language.map(c);
     // SAFETY: the string, if there's one, lives through the call, which doesn't keep it.
@@ -35,11 +39,24 @@ pub fn status(language: Option<&str>) -> Status {
 }
 
 /// What the model answers when asked for a title. Blocks; not for the main thread.
+#[cfg(target_os = "macos")]
 pub fn suggest(language: &str, text: &str) -> Result<String, Failure> {
     // SAFETY: the strings live through the call; `taken` copies what it returns, and frees it once.
     read(&unsafe { taken(transcriber_title(c(language).as_ptr(), c(text).as_ptr())) }.unwrap_or_default())
 }
 
+/// Whether there can be titles: never, here.
+#[cfg(not(target_os = "macos"))]
+pub fn status(_language: Option<&str>) -> Status {
+    Status::Unsupported
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn suggest(_language: &str, _text: &str) -> Result<String, Failure> {
+    Err(Failure::Other("titles are only available on macOS".into()))
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn read(answer: &str) -> Result<String, Failure> {
     let answer: serde_json::Value = serde_json::from_str(answer).unwrap_or_default();
     match answer["title"].as_str() {
