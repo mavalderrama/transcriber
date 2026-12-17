@@ -1,7 +1,5 @@
 import { FileSystemAdapter, getLanguage, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
-import { claude } from "./agents/claude.ts";
-import { hermes } from "./agents/hermes.ts";
-import { other } from "./agents/other.ts";
+import { available } from "./agents/available.ts";
 import type { Agent } from "./agents/types.ts";
 import { type Call, Transcriber, TranscriberError } from "./api.ts";
 import { setLanguage, tr } from "./i18n.ts";
@@ -80,7 +78,7 @@ export default class TranscriberPlugin extends Plugin {
   // ---- agents
 
   agents(): Agent[] {
-    return [claude(), hermes(), ...this.settings.others.map(other)];
+    return available(this.settings);
   }
 
   agent(id = this.settings.agent): Agent {

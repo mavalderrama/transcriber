@@ -20,8 +20,8 @@ export function hermes(program = "hermes"): Agent {
     return at;
   };
   const setting = (name: string) => new Promise<string>((done) => {
-    const how = { env: environment(), timeout: 20_000 };
-    execFile(found(), ["config", "get", name], how, (e, out) => done(e ? "" : out.trim().split("\n").at(-1)!.trim()));
+    const at = found();
+    execFile(at, ["config", "get", name], { env: environment(at), timeout: 20_000 }, (e, out) => done(e ? "" : out.trim().split("\n").at(-1)!.trim()));
   });
   return {
     id: "hermes",
@@ -35,7 +35,8 @@ export function hermes(program = "hermes"): Agent {
     },
     async summarise(prompt, signal) {
       let result: { exit_code: number; text: string } | null = null;
-      const { code, why } = await runOnce(found(), ONCE, prompt, { env: environment(), signal }, (m) => {
+      const at = found();
+      const { code, why } = await runOnce(at, ONCE, prompt, { env: environment(at), signal }, (m) => {
         if (m.type === "tool_use") throw usedATool(String(m.name));
         if (m.type === "result") result = m;
       });

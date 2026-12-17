@@ -1,16 +1,16 @@
 import { type App, PluginSettingTab, Setting } from "obsidian";
+import { type Chosen, hasPath, whereabouts } from "./agents/available.ts";
 import { tr } from "./i18n.ts";
 import type TranscriberPlugin from "./main.ts";
 import type { Rule } from "./sync.ts";
 import { defaultInstructions } from "./summary.ts";
 
-export interface Settings {
+export interface Settings extends Chosen {
   root: string;
   rule: Rule;
   /** Calls are summarised as they're brought. */
   summarise: boolean;
   agent: string;
-  others: { name: string; command: string }[];
   /** Empty for the usual ones. */
   instructions: string;
   /** Places where the user has agreed to send text: an agent's id and who gets it. */
@@ -24,6 +24,7 @@ export const DEFAULTS: Settings = {
   rule: { mode: "manual", folders: [], since: 0 },
   summarise: true,
   agent: "claude",
+  paths: { claude: "", hermes: "" },
   others: [],
   instructions: "",
   agreed: [],
@@ -75,9 +76,15 @@ export class SettingsTab extends PluginSettingTab {
 
     new Setting(page).setName(tr("Agentes", "Agents")).setHeading();
     for (const agent of this.#plugin.agents()) {
-      const path = agent.path();
-      const line = new Setting(page).setName(agent.name)
-        .setDesc(path ?? tr("No está instalado, o no se encuentra.", "It isn't installed, or can't be found."));
+      const line = new Setting(page).setName(agent.name).setDesc(whereabouts(agent, settings));
+      const { id } = agent;
+      if (hasPath(id)) {
+        line.addText((t) => t.setPlaceholder(tr("Ruta (opcional)", "Path (optional)")).setValue(settings.paths[id]).onChange((v) => {
+          settings.paths[id] = v;
+          save();
+          line.setDesc(whereabouts(this.#plugin.agent(id), settings));
+        }));
+      }
       const own = settings.others.findIndex((o) => `other:${o.name}` === agent.id);
       if (own >= 0) {
         line.addExtraButton((b) => b.setIcon("trash").setTooltip(tr("Quitar", "Remove")).onClick(async () => {

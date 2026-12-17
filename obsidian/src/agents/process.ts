@@ -3,7 +3,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as later } from "node:timers"; // the one around is the browser's
 import { tr } from "../i18n.ts";
@@ -36,8 +36,9 @@ export function locate(program: string, first: string[] = []): string | null {
   }) ?? null;
 }
 
-export function environment(without: string[] = []): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, PATH: folders().join(":") };
+/** What a program runs with. It may need others installed next to it, like the Node of one that came with npm. */
+export function environment(path: string, without: string[] = []): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: [...new Set([dirname(path), ...folders()])].join(":") };
   for (const name of without) delete env[name];
   return env;
 }
@@ -64,7 +65,7 @@ export function words(command: string): string[] {
   return out;
 }
 
-export const missing = (name: string) => new Error(tr("{} no está instalado en esta Mac.", "{} isn't installed on this Mac.", name));
+export const missing = (name: string) => new Error(tr("{} no se encuentra en esta Mac. Puedes indicar dónde está en los ajustes del plugin.", "{} can't be found on this Mac. You can say where it is in the plugin's settings.", name));
 
 /** A program that talks in lines of JSON. */
 export class Program {

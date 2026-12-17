@@ -57,6 +57,10 @@ con quién habla y cuándo. Puedes moverlas y cambiarles el nombre.
 - **Comparar:** «Preguntar a Hermes» repite la pregunta al otro agente.
 - **Modelo:** el que elijas en el panel vale solo para esa conversación. Los resúmenes usan el habitual de cada agente.
 
+El plugin busca Claude Code y Hermes en las carpetas donde suelen instalarse, para cualquier usuario del Mac, y usa la cuenta que tengas en ellos. Los
+ajustes dicen dónde los encontró. Si los tienes en otro sitio, escribe ahí su ruta; vacía, los busca solo. Si la ruta está mal, el agente sale desactivado: no
+se usa otro en su lugar.
+
 Si el agente falla o llegas a un límite, se detiene todo, nada se pierde y puedes reintentar, también con otro. Nunca cambia de agente por su cuenta.
 
 ### Qué se le envía

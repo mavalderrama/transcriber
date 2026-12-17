@@ -42,7 +42,7 @@ export class AcpChat implements Chat {
   static async start(path: string, args: string[], folder: string): Promise<AcpChat> {
     const chat = new AcpChat(path, args, folder);
     try {
-      await chat.#ask("initialize", { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: "transcriber-obsidian", version: "0.1.0" } });
+      await chat.#ask("initialize", { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: "transcriber-obsidian", version: "0.1.1" } });
       const session = await chat.#ask("session/new", { cwd: folder, mcpServers: [] });
       chat.#session = session.sessionId;
       const all = session.models?.availableModels ?? [];
@@ -58,7 +58,7 @@ export class AcpChat implements Chat {
   }
 
   private constructor(path: string, args: string[], folder: string) {
-    this.#program = new Program(path, args, { cwd: folder, env: environment() }, {
+    this.#program = new Program(path, args, { cwd: folder, env: environment(path) }, {
       line: (m) => this.#hear(m),
       end: (why) => {
         for (const w of this.#waiting.values()) w.failed(why);

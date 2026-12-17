@@ -66,8 +66,9 @@ el [inspector](uso/hablantes.md).
 
 **El panel pide abrir Transcriber.** Tiene que estar abierto y con la API encendida en Ajustes › API y MCP.
 
-**Un agente sale desactivado.** No está instalado, o está en una carpeta poco habitual. Los ajustes del plugin dicen dónde lo encontró; si hace falta,
-añádelo en «Añadir otro» con su ruta completa.
+**Un agente sale desactivado.** No está instalado, o está en una carpeta poco habitual, como las de nvm. Escribe en la Terminal `which claude` o
+`which hermes` y copia el resultado en su casilla «Ruta», en Ajustes › Transcriber › Agentes. Si añadiste tú el agente, quítalo y vuelve a añadirlo
+con la ruta completa en el comando.
 
 **Hermes tarda mucho.** Depende de su modelo: con los que razonan, una petición puede llevar más de un minuto. Elige otro en el panel o en Hermes.
 

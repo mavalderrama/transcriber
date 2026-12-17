@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { difference } from "../src/agents/acp.ts";
 import { claude } from "../src/agents/claude.ts";
 import { hermes } from "../src/agents/hermes.ts";
+import { available, whereabouts } from "../src/agents/available.ts";
 import { other } from "../src/agents/other.ts";
 import { environment, locate, words } from "../src/agents/process.ts";
 import type { Agent, Chat, Event } from "../src/agents/types.ts";
@@ -211,7 +212,87 @@ test("programs are found where they get installed, even if the shell isn't asked
   assert.equal(locate("sh", []), "/bin/sh");
   assert.equal(locate("no-such-program", [home]), null);
   assert.equal(locate(home), null); // a folder isn't a program
-  assert.match(environment().PATH!, /\.local\/bin.*\/opt\/homebrew\/bin/);
+  assert.match(environment("/x/claude").PATH!, /\.local\/bin.*\/opt\/homebrew\/bin/);
+});
+
+test("the ones there are: the two known, where the user says they are, and the user's own", () => {
+  const paths = (claude: string, hermes: string) =>
+    available({ paths: { claude, hermes }, others: [{ name: "Otro", command: `"${fakeAcp}" acp` }] }).map((a) => [a.id, a.path()]);
+  assert.deepEqual(paths(fakeClaude, fakeAcp), [["claude", fakeClaude], ["hermes", fakeAcp], ["other:Otro", fakeAcp]]);
+  // as it may get pasted
+  assert.deepEqual(paths(`  '${fakeClaude}'\n`, ` "${fakeAcp}" `).slice(0, 2), [["claude", fakeClaude], ["hermes", fakeAcp]]);
+  // a wrong one isn't replaced by another that happens to be there
+  assert.deepEqual(paths("/no/claude", home).slice(0, 2), [["claude", null], ["hermes", null]]);
+});
+
+test("the settings say where each one is, or what to do about it", async () => {
+  const said = (claude: string) => {
+    const of = { paths: { claude, hermes: "" }, others: [{ name: "Otro", command: "/no/x acp" }] };
+    const all = available(of);
+    return [whereabouts(all[0]!, of), whereabouts(all[2]!, of)];
+  };
+  assert.equal(said(fakeClaude)[0], fakeClaude);
+  assert.match(said("/no/claude")[0]!, /en esa ruta/);
+  // only those with a field for it are told to fill it
+  const none = { ...claude("/no/claude") };
+  assert.match(whereabouts(none, { paths: { claude: " ", hermes: "/x" }, others: [] }), /escribe su ruta/);
+  assert.doesNotMatch(said(fakeClaude)[1]!, /ruta/);
+  // it may be somewhere else: that it isn't installed isn't known
+  await assert.rejects(none.summarise("x", new AbortController().signal), /no se encuentra.*ajustes/);
+});
+
+test("with no path they're looked for as usual", () => {
+  const before = process.env.PATH;
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  for (const name of ["claude", "hermes"]) {
+    writeFileSync(join(bin, name), "#!/bin/sh\n");
+    chmodSync(join(bin, name), 0o755);
+  }
+  process.env.PATH = bin;
+  try {
+    const found = available({ paths: { claude: "", hermes: "  " }, others: [] }).map((a) => a.path());
+    assert.deepEqual(found, [join(bin, "claude"), join(bin, "hermes")]);
+  } finally {
+    process.env.PATH = before;
+  }
+});
+
+test("a path can start at the user's folder", () => {
+  const inside = mkdtempSync(join(tmpdir(), "transcriber-home-"));
+  const before = process.env.HOME;
+  process.env.HOME = inside;
+  try {
+    writeFileSync(join(homedir(), "claude"), "#!/bin/sh\n");
+    chmodSync(join(inside, "claude"), 0o755);
+    assert.equal(available({ paths: { claude: "~/claude", hermes: "" }, others: [] })[0]!.path(), join(inside, "claude"));
+  } finally {
+    process.env.HOME = before;
+    rmSync(inside, { recursive: true });
+  }
+});
+
+test("a program gets what is installed next to it, like nvm's Node", async () => {
+  const bin = join(home, "nvm");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "only-here"), `#!/bin/sh\nexec "${process.execPath}" "$@"\n`);
+  for (const [name, fake] of [["claude", "fake-claude"], ["hermes", "fake-acp"]] as const) {
+    writeFileSync(join(bin, name), `#!/bin/sh\nexec only-here "${resolve(import.meta.dirname, fake)}.mjs" "$@"\n`);
+  }
+  for (const name of ["only-here", "claude", "hermes"]) chmodSync(join(bin, name), 0o755);
+  const all = available({
+    paths: { claude: join(bin, "claude"), hermes: join(bin, "hermes") },
+    others: [{ name: "Otro", command: `"${join(bin, "hermes")}" --plain` }],
+  });
+  // before starting any: a mistake here mustn't reach the ones really installed
+  assert.deepEqual(all.map((a) => a.path()), ["claude", "hermes", "hermes"].map((name) => join(bin, name)));
+  for (const agent of all) {
+    assert.match(await agent.summarise("## hola", new AbortController().signal), /hola|Resumen/, agent.id);
+    const chat = await agent.chat(home);
+    assert.equal((await ask(chat, "hola")).said, "turno 1: hola");
+    chat.close();
+  }
+  assert.equal(await all[1]!.destination(), "OpenRouter · deepseek/deepseek-v4");
 });
 
 test("a program is ended in Obsidian too, where timers are the browser's", async () => {

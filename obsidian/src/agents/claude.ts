@@ -26,7 +26,8 @@ export function claude(program = "claude"): Agent {
     destination: async () => "Anthropic",
     async summarise(prompt, signal) {
       let result: { is_error: boolean; result: string } | null = null;
-      const { why } = await runOnce(found(), ONCE, prompt, { env: environment(WITHOUT), signal }, (m) => {
+      const at = found();
+      const { why } = await runOnce(at, ONCE, prompt, { env: environment(at, WITHOUT), signal }, (m) => {
         if (m.type === "result") result = m;
       });
       const r = result as { is_error: boolean; result: string } | null;
@@ -66,7 +67,7 @@ class ClaudeChat implements Chat {
 
   #start(): Program {
     const args = [...TALK, ...(this.#model ? ["--model", this.#model] : []), ...(this.#session ? ["--resume", this.#session] : [])];
-    const program: Program = new Program(this.#path, args, { cwd: this.#folder, env: environment(WITHOUT) }, {
+    const program: Program = new Program(this.#path, args, { cwd: this.#folder, env: environment(this.#path, WITHOUT) }, {
       line: (m) => this.#program === program && this.#hear(m),
       end: (why) => {
         if (this.#program === program) this.#end(why);

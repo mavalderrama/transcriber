@@ -1,7 +1,7 @@
 {
   "id": "transcriber",
   "name": "Transcriber",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.8.7",
   "description": "Bring your calls from Transcriber as notes, summarised by the agent you choose: Claude Code, Hermes or any other that speaks ACP.",
   "author": "mavalderrama",

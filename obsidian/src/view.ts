@@ -1,4 +1,5 @@
 import { ItemView, MarkdownRenderer, Notice, setIcon, type TFile, type WorkspaceLeaf } from "obsidian";
+import { missing } from "./agents/process.ts";
 import type { Agent, Chat, Event, Models } from "./agents/types.ts";
 import { tr } from "./i18n.ts";
 import type TranscriberPlugin from "./main.ts";
@@ -239,9 +240,9 @@ export class PanelView extends ItemView {
     to.empty();
     const tabs = to.createDiv({ cls: "transcriber-agents" });
     for (const agent of plugin.agents()) {
-      const missing = agent.path() === null;
-      const tab = this.#button(tabs, agent.name, () => plugin.setAgent(agent.id), { cls: agent.id === current.id ? "mod-cta" : "", off: missing });
-      if (missing) tab.setAttribute("aria-label", tr("No está instalado", "It isn't installed"));
+      const gone = agent.path() === null;
+      const tab = this.#button(tabs, agent.name, () => plugin.setAgent(agent.id), { cls: agent.id === current.id ? "mod-cta" : "", off: gone });
+      if (gone) tab.setAttribute("aria-label", missing(agent.name).message);
     }
     if (talk.models && talk.models.options.length > 1) {
       const pick = tabs.createEl("select", { cls: "dropdown" });
@@ -347,7 +348,7 @@ export class PanelView extends ItemView {
     to.empty();
     if (messages.length === 0) {
       to.createDiv({ cls: "transcriber-note", text: agent.path() === null
-        ? tr("{} no está instalado en esta Mac.", "{} isn't installed on this Mac.", agent.name)
+        ? missing(agent.name).message
         : tr("Pregúntale a {} por la nota que tengas abierta.", "Ask {} about the note you have open.", agent.name) });
     }
     for (const m of messages) {
