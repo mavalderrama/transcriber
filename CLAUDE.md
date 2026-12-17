@@ -28,6 +28,10 @@ Antes de terminar, busca en `docs/` y `README.md` lo que el cambio haya dejado d
 
 Es obligatorio: [.claude/rules/tdd.md](.claude/rules/tdd.md).
 
+## Al terminar: limpiar
+
+Borra los archivos temporales y de compilación que ya no hagan falta: [.claude/rules/limpieza.md](.claude/rules/limpieza.md).
+
 ## Comandos
 
 ```sh
