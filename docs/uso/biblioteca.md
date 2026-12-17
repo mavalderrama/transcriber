@@ -1,7 +1,7 @@
 # Biblioteca
 
 La barra lateral guarda todas tus transcripciones: arriba las que están en carpetas, y debajo el resto, por fecha. El icono indica de dónde
-vino cada una.
+vino cada una, y bajo el nombre salen el día, la hora y la duración.
 
 - **Buscar** (⌘F): por palabras del título o del texto, en cualquier orden.
 - **Cambiar el nombre:** clic en el título, o clic derecho en la lista.

@@ -3,7 +3,7 @@ use super::actions::{document, open, until};
 use super::*;
 use crate::naming::Naming;
 use crate::ui::settings::Page;
-use crate::ui::sidebar::Row;
+use crate::ui::sidebar::{Row, about};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use transcriber_core::title::Failure;
@@ -76,6 +76,25 @@ pub fn transcripts_are_put_in_folders(cx: &mut TestAppContext) {
     assert_eq!(s.shown().as_deref(), Some("Reunión"));
     s.put("a", None);
     assert_eq!(s.library(), ["CARPETAS", "[Ámbar] 0", "[Trabajo] 1", "Médico", "--", "Reunión", "Clase"]);
+}
+
+#[gpui_kit::test]
+fn when_each_was_is_told_in_a_folder_too(cx: &mut TestAppContext) {
+    let _turn = library();
+    three();
+    let mut s = Screen::open(cx, true);
+    let work = s.make_folder("Trabajo");
+    s.put("a", Some(&work));
+    let now = crate::when::now();
+    for name in ["Reunión", "Clase"] {
+        let entry = s.app(|this, _, _| this.entries.iter().find(|e| e.name == name).unwrap().clone());
+        assert_eq!(entry.folder.is_some(), name == "Reunión");
+        let length = crate::transcript::clock(entry.duration);
+        assert_eq!(about(&entry, now), format!("{} · {length}", crate::when::short(entry.created_at, now)));
+    }
+    for row in 0..3usize {
+        assert!(s.with(|window, _| window.try_find(("when", row)).is_some()), "{row}");
+    }
 }
 
 #[gpui_kit::test]

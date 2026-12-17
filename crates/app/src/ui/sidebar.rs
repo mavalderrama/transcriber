@@ -594,6 +594,14 @@ fn folders_menu(menu: PopupMenu, app: &Entity<Workspace>, entry: &Entry, folders
     menu.item(PopupMenuItem::new(tr("Sacar de la carpeta", "Take out of the folder")).on_click(to(None)))
 }
 
+/// The height of a transcript's lines in the list, by that of its type.
+const LINES: f32 = 1.35;
+
+/// What there's to know of a transcript in the list, under its name: when it was, and how long.
+pub fn about(entry: &Entry, now: u64) -> String {
+    format!("{} · {}", when::short(entry.created_at, now), clock(entry.duration))
+}
+
 fn entry_row(app: &Entity<Workspace>, index: usize, cx: &mut App) -> AnyElement {
     let this = app.read(cx);
     let Some(entry) = this.entries.get(index).cloned() else { return div().into_any_element() };
@@ -606,28 +614,44 @@ fn entry_row(app: &Entity<Workspace>, index: usize, cx: &mut App) -> AnyElement 
     let folder = this.folder_of(&entry).cloned();
     let (thinking, searching, folders) =
         (this.thinking.contains(&entry.id), this.is_searching(cx), this.folders.clone());
-    let within = folder.as_ref().filter(|_| searching).map(|f| {
-        div()
-            .flex_none()
-            .max_w(px(90.))
-            .truncate()
-            .text_size(theme::type_size(theme::SMALL))
-            .text_color(faint)
-            .child(f.name.clone())
-    });
+    let within = folder.as_ref().filter(|_| searching).map(|f| div().min_w_0().truncate().child(f.name.clone()));
     let dragged = Dragged { id: entry.id.clone(), name: entry.name.clone() };
-    let unfinished = (!entry.complete).then(|| theme::badge(tr("sin terminar", "unfinished"), cx));
+    let unfinished = (!entry.complete)
+        .then(|| theme::badge(tr("sin terminar", "unfinished"), cx).flex_shrink(1.).min_w_0().truncate());
     let line = row(("entry", index).into(), chosen, cx);
     let line = takes(folder.as_ref().map(|f| f.id.clone()), app, cx, line)
         .test_support()
+        // two lines, which have to fit in the tightest skin
+        .h(theme::row(46.).max((theme::type_size(theme::BODY) + theme::type_size(theme::SMALL)) * LINES + px(6.)))
         .when(folder.is_some() && !searching, |d| d.ml(theme::space(6.)))
         .on_drag(dragged, |d: &Dragged, _, _, cx| cx.new(|_| d.clone()))
         .child(icon(if thinking { "loader-circle" } else { kind_icon(entry.kind) }).small().text_color(faint))
-        .child(div().flex_1().min_w_0().truncate().child(entry.name.clone()))
-        .children(within)
-        .children(unfinished)
         .child(
-            div().flex_none().text_size(theme::type_size(theme::SMALL)).text_color(faint).child(clock(entry.duration)),
+            div()
+                .flex_1()
+                .min_w_0()
+                .line_height(relative(LINES))
+                .child(div().truncate().child(entry.name.clone()))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(theme::space(2.))
+                        .text_size(theme::type_size(theme::SMALL))
+                        .text_color(faint)
+                        // the whole of it: what else there is gives way
+                        .child(div().id(("when", index)).test_support().flex_none().child(about(&entry, when::now())))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .justify_end()
+                                .gap(theme::space(1.))
+                                .children(within)
+                                .children(unfinished),
+                        ),
+                ),
         )
         .on_click(move |_, window, cx| open.update(cx, |this, cx| this.open_entry(entry.clone(), window, cx)))
         .context_menu(move |menu, window, cx| {

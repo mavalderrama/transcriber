@@ -74,6 +74,21 @@ pub fn time(at: u64) -> String {
     format!("{}:{:02}", d.hour, d.minute)
 }
 
+/// "Ayer, 13:40", "15 dic, 13:40"; with the year, if it's another.
+pub fn short(at: u64, now: u64) -> String {
+    let (d, today) = (local(at), local(now));
+    let day = match today.number - d.number {
+        ..=0 => tr("Hoy", "Today").into(),
+        1 => tr("Ayer", "Yesterday").into(),
+        _ => {
+            let month = &month(d.month)[..3];
+            let day = tr("{d} {m}", "{m} {d}").replace("{d}", &d.day.to_string()).replace("{m}", month);
+            if d.year == today.year { day } else { format!("{day}{} {}", tr("", ","), d.year) }
+        }
+    };
+    format!("{day}, {}", time(at))
+}
+
 /// "15 de diciembre, 13:40".
 pub fn full(at: u64) -> String {
     let d = local(at);
@@ -87,6 +102,31 @@ pub fn full(at: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const NOON: u64 = 1_797_336_000; // mid-December 2026
+    const DAY: u64 = 86_400;
+
+    #[test]
+    fn a_day_is_said_in_few_words() {
+        let said = |at: u64| short(at, NOON).strip_suffix(&format!(", {}", time(at))).unwrap().to_owned();
+        assert_eq!(said(NOON), tr("Hoy", "Today"));
+        assert_eq!(said(NOON - DAY), tr("Ayer", "Yesterday"));
+        let d = local(NOON - 2 * DAY).day;
+        assert_eq!(said(NOON - 2 * DAY), tr("{} dic", "Dec {}").replace("{}", &d.to_string()));
+        let d = local(NOON - 365 * DAY).day;
+        assert_eq!(said(NOON - 365 * DAY), tr("{} dic 2025", "Dec {}, 2025").replace("{}", &d.to_string()));
+        // a clock that was ahead
+        assert_eq!(said(NOON + DAY), tr("Hoy", "Today"));
+    }
+
+    #[test]
+    fn the_day_changes_at_midnight_here() {
+        let d = local(NOON);
+        let midnight = NOON - (d.hour * 3600 + d.minute * 60) as u64 - NOON % 60;
+        assert_eq!(short(midnight, NOON), tr("Hoy, 0:00", "Today, 0:00"));
+        assert_eq!(short(midnight - 60, NOON), tr("Ayer, 23:59", "Yesterday, 23:59"));
+        assert_eq!(short(midnight - 60, midnight), tr("Ayer, 23:59", "Yesterday, 23:59"));
+    }
 
     #[test]
     fn groups_go_back_in_time() {
