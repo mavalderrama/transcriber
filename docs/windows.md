@@ -36,7 +36,7 @@ Funciona igual con cualquier otra app (Zoom, Meet en Chrome, Spotify…). Una ap
 audio de las vistas web de Teams cuenta como Teams. Si cierras y vuelves a abrir la app mientras grabas, la captura la sigue.
 
 **Si Windows no entrega el sonido de la app, se graba la salida donde suena.** Windows da el sonido de cada app por separado,
-pero el de las llamadas de Teams llega en silencio. Cuando Windows indica que la app está sonando y en dos segundos no llega
+pero el de las llamadas de Teams llega prácticamente en silencio. Cuando Windows indica que la app está sonando y en dos segundos no llega
 nada, Transcriber pasa a grabar el altavoz o los auriculares por donde suena. Desde ese momento se graba **todo lo que suena
 en esa salida**, también otras apps y los avisos. Si la app cambia de salida, la captura la sigue. Con «Todo el sistema» pasa
 lo mismo, y entonces también entra lo que reproduce Transcriber.

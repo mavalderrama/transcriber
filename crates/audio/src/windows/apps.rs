@@ -1,7 +1,7 @@
 //! What other apps play, through WASAPI process loopback (Windows 10 version 2004 or later). They go on being heard as
 //! usual. An app is known by its program's file name, such as `ms-teams.exe`, and includes the processes it starts.
 //!
-//! Windows doesn't hand over every app's sound that way: Teams' calls come as zeros. When an app plays, as Windows
+//! Windows doesn't hand over every app's sound that way: Teams' calls come as faint noise. When an app plays, as Windows
 //! meters it, and nothing comes, what the output it plays on sounds like is heard instead, other apps' sound included.
 use crate::{Resampler, Sink};
 use anyhow::{Context, Result, anyhow};
@@ -464,13 +464,16 @@ fn pcm_format() -> WAVEFORMATEX {
     }
 }
 
-/// Stereo as mono, and whether there was any sound in it at all: Windows may hand over zeros as if they were sound.
+/// Stereo as mono, and whether there was any sound in it at all: Windows may hand over noise as if it were sound.
 fn downmix(pcm: &[i16]) -> (Vec<f32>, bool) {
     let scale = 1.0 / (CHANNELS as f32 * 32_768.0);
     let frames = pcm.as_chunks::<CHANNELS>().0;
     let mono = frames.iter().map(|f| f.iter().map(|&s| f32::from(s)).sum::<f32>() * scale).collect();
-    (mono, pcm.iter().any(|&s| s != 0))
+    (mono, pcm.iter().any(|&s| s.unsigned_abs() > HUSH))
 }
+
+/// Up to this, a sample is noise, not sound: -66 dB. Teams' calls come through process loopback as ±1, not as zeros.
+const HUSH: u16 = 16;
 
 /// One process tree's sound, the system's without one, or all that one output plays.
 struct Loopback {
@@ -688,8 +691,11 @@ mod tests {
     fn zeros_are_not_sound() {
         let (mono, heard) = downmix(&[0, 0, 0, 0]);
         assert_eq!((mono, heard), (vec![0.0, 0.0], false));
+        // the ±1 that Teams' calls come as, and anything as faint, isn't either
+        let (_, heard) = downmix(&[1, -1, 0, 1, -16, 16]);
+        assert!(!heard);
         // a sample cancelled by the other channel is still sound
-        let (mono, heard) = downmix(&[0, 0, 1, -1, 16_384, 16_384]);
+        let (mono, heard) = downmix(&[0, 0, 200, -200, 16_384, 16_384]);
         assert_eq!((mono, heard), (vec![0.0, 0.0, 0.5], true));
     }
 

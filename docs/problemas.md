@@ -66,7 +66,7 @@ el [inspector](uso/hablantes.md).
 
 **«Transcriber ya está abierto, pero no responde».** Ciérralo en el Administrador de tareas y ábrelo otra vez.
 
-**Al grabar Teams no sale el texto de los demás.** Windows entrega su sonido en silencio, y a los dos segundos de oírse algo
+**Al grabar Teams no sale el texto de los demás.** Windows entrega su sonido prácticamente en silencio, y a los dos segundos de oírse algo
 Transcriber pasa a grabar la salida por donde suena Teams. Si ni así aparece, comprueba que Teams suene por un dispositivo
 normal (altavoces o auriculares), no solo por el teléfono, y prueba [Teams en el navegador](uso/transcribir.md) con la fuente «Pestaña».
 
