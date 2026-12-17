@@ -1,5 +1,8 @@
 //! What other apps play, through WASAPI process loopback (Windows 10 version 2004 or later). They go on being heard as
 //! usual. An app is known by its program's file name, such as `ms-teams.exe`, and includes the processes it starts.
+//!
+//! Windows doesn't hand over every app's sound that way: Teams' calls come as zeros. When an app plays, as Windows
+//! meters it, and nothing comes, what the output it plays on sounds like is heard instead, other apps' sound included.
 use crate::{Resampler, Sink};
 use anyhow::{Context, Result, anyhow};
 use std::collections::{BTreeMap, HashMap};
@@ -8,6 +11,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
     AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
@@ -118,6 +122,8 @@ struct Session {
     /// Sound is going through it now; one that isn't is only kept open.
     active: bool,
     device: String,
+    /// How loud it is now, as Windows meters it: from 0 to 1.
+    peak: f32,
 }
 
 /// The audio sessions open on the outputs, or on the microphones.
@@ -144,7 +150,8 @@ fn sessions(flow: EDataFlow) -> Result<Vec<Session>> {
                 let pid = session.GetProcessId().unwrap_or(0);
                 if pid != 0 {
                     let active = session.GetState().is_ok_and(|s| s == AudioSessionStateActive);
-                    out.push(Session { pid, active, device: name.clone() });
+                    let peak = session.cast::<IAudioMeterInformation>().and_then(|m| m.GetPeakValue()).unwrap_or(0.0);
+                    out.push(Session { pid, active, device: name.clone(), peak });
                 }
             }
         }
@@ -245,6 +252,43 @@ fn hearing(sessions: &[Session], all: &HashMap<u32, Process>, me: u32) -> Vec<(S
     owned.map(|(root, device)| (all[&root].exe.clone(), device.clone())).collect()
 }
 
+/// The output an app plays loudest on now, and how loud, as Windows meters it; for the whole system, any app but this.
+fn playing_on(sessions: &[Session], all: &HashMap<u32, Process>, target: &Target, me: u32) -> Option<(String, f32)> {
+    let wanted = |s: &&Session| {
+        let Some(root) = owner(s.pid, all) else { return false };
+        match target {
+            Target::App(id) => all[&root].exe == *id,
+            Target::System => root != me,
+        }
+    };
+    let loudest = sessions.iter().filter(|s| s.active).filter(wanted).max_by(|a, b| a.peak.total_cmp(&b.peak));
+    loudest.map(|s| (s.device.clone(), s.peak))
+}
+
+/// Louder than this, an app is playing something: -40 dB.
+const LOUD: f32 = 0.01;
+/// Looks, a second apart, at an app playing with nothing heard, after which the capture is taken as deaf to it.
+const DEAF_AFTER: u32 = 2;
+
+/// Tells a capture that hears nothing of what the app plays from one that hears its silences.
+#[derive(Default)]
+struct Deafness {
+    unheard: u32,
+}
+
+impl Deafness {
+    /// Once a second: whether the app is playing, as Windows meters it, and whether anything was heard since the last
+    /// look. Says whether the capture is deaf to it.
+    fn deaf(&mut self, playing: bool, heard: bool) -> bool {
+        if heard {
+            self.unheard = 0;
+        } else if playing {
+            self.unheard += 1;
+        }
+        self.unheard >= DEAF_AFTER
+    }
+}
+
 /// The process to listen to (or, for the whole system, to leave out); `None` while the app isn't running.
 fn process_of(target: &Target) -> Option<u32> {
     let Target::App(id) = target else { return Some(std::process::id()) };
@@ -276,7 +320,8 @@ impl Drop for AppCapture {
     }
 }
 
-/// Listens to an app or to the whole system. It follows the app as it closes and opens again.
+/// Listens to an app or to the whole system. It follows the app as it closes and opens again, and the output it plays
+/// on if Windows won't hand over its own sound.
 pub fn capture(target: Target, mut sink: Sink) -> Result<AppCapture> {
     let (stop, stopped) = channel::<()>();
     let (ready, started) = channel();
@@ -284,14 +329,21 @@ pub fn capture(target: Target, mut sink: Sink) -> Result<AppCapture> {
         let _com = Com::init();
         let mut ready = Some(ready);
         let mut process = process_of(&target);
+        // what's heard instead of the app's own sound, once it's been found not to come
+        let mut output: Option<String> = None;
         loop {
-            let mut listening = match process.map(|p| Loopback::start(p, &target)) {
+            let opened = process.map(|p| match &output {
+                Some(device) => Loopback::endpoint(device),
+                None => Loopback::start(p, &target),
+            });
+            let mut listening = match opened {
                 None => None, // the app isn't running yet
                 Some(Ok(l)) => Some(l),
                 Some(Err(e)) => match ready.take() {
                     Some(r) => return drop(r.send(Err(e))),
                     None => {
                         eprintln!("app audio: {e:#}");
+                        output = None; // the app's own sound, then, the next time
                         None
                     }
                 },
@@ -299,6 +351,7 @@ pub fn capture(target: Target, mut sink: Sink) -> Result<AppCapture> {
             if let Some(r) = ready.take() {
                 let _ = r.send(Ok(()));
             }
+            let mut deafness = Deafness::default();
             let mut checked = Instant::now();
             loop {
                 if !matches!(stopped.try_recv(), Err(TryRecvError::Empty)) {
@@ -313,13 +366,30 @@ pub fn capture(target: Target, mut sink: Sink) -> Result<AppCapture> {
                     }
                     None => std::thread::sleep(Duration::from_millis(250)),
                 }
-                if checked.elapsed() >= Duration::from_secs(1) {
-                    checked = Instant::now();
-                    let now = process_of(&target);
-                    if now != process || (listening.is_none() && now.is_some()) {
-                        process = now;
-                        break;
-                    }
+                if checked.elapsed() < Duration::from_secs(1) {
+                    continue;
+                }
+                checked = Instant::now();
+                let now = process_of(&target);
+                if now != process || (listening.is_none() && now.is_some()) {
+                    process = now;
+                    break;
+                }
+                let Some(l) = listening.as_mut() else { continue };
+                let sessions = sessions(eRender).unwrap_or_default();
+                let loudest = playing_on(&sessions, &processes(), &target, std::process::id());
+                let loudest = loudest.filter(|(_, peak)| *peak > LOUD);
+                // the app's own sound, or the output it played on: it plays on another now
+                let elsewhere = match &output {
+                    None => loudest.is_some(),
+                    Some(device) => loudest.as_ref().is_some_and(|(d, _)| d != device),
+                };
+                if deafness.deaf(elsewhere, l.take_heard())
+                    && let Some((device, _)) = loudest
+                {
+                    eprintln!("app audio: nothing comes of what it plays; hearing its output instead: {device}");
+                    output = Some(device);
+                    break;
                 }
             }
         }
@@ -380,7 +450,29 @@ fn activation(params: &mut AUDIOCLIENT_ACTIVATION_PARAMS) -> ManuallyDrop<PROPVA
     })
 }
 
-/// One process tree's sound, or the system's without one.
+/// The format asked of Windows: 16-bit stereo at 48 kHz, which it converts to.
+fn pcm_format() -> WAVEFORMATEX {
+    let block = (CHANNELS * 2) as u16;
+    WAVEFORMATEX {
+        wFormatTag: WAVE_FORMAT_PCM as u16,
+        nChannels: CHANNELS as u16,
+        nSamplesPerSec: RATE,
+        nAvgBytesPerSec: RATE * u32::from(block),
+        nBlockAlign: block,
+        wBitsPerSample: 16,
+        cbSize: 0,
+    }
+}
+
+/// Stereo as mono, and whether there was any sound in it at all: Windows may hand over zeros as if they were sound.
+fn downmix(pcm: &[i16]) -> (Vec<f32>, bool) {
+    let scale = 1.0 / (CHANNELS as f32 * 32_768.0);
+    let frames = pcm.as_chunks::<CHANNELS>().0;
+    let mono = frames.iter().map(|f| f.iter().map(|&s| f32::from(s)).sum::<f32>() * scale).collect();
+    (mono, pcm.iter().any(|&s| s != 0))
+}
+
+/// One process tree's sound, the system's without one, or all that one output plays.
 struct Loopback {
     client: IAudioClient,
     capture: IAudioCaptureClient,
@@ -389,6 +481,8 @@ struct Loopback {
     since: Instant,
     /// Frames handed on so far, silence included.
     frames: u64,
+    /// Some sound came since it was last asked.
+    heard: bool,
 }
 
 impl Loopback {
@@ -413,20 +507,31 @@ impl Loopback {
             operation.GetActivateResult(&mut result, &mut unknown)?;
             result.ok().context("opening the app's sound")?;
             let client: IAudioClient = unknown.context("opening the app's sound")?.cast()?;
-            let block = (CHANNELS * 2) as u16;
-            let format = WAVEFORMATEX {
-                wFormatTag: WAVE_FORMAT_PCM as u16,
-                nChannels: CHANNELS as u16,
-                nSamplesPerSec: RATE,
-                nAvgBytesPerSec: RATE * u32::from(block),
-                nBlockAlign: block,
-                wBitsPerSample: 16,
-                cbSize: 0,
-            };
-            let flags = AUDCLNT_STREAMFLAGS_LOOPBACK
-                | AUDCLNT_STREAMFLAGS_EVENTCALLBACK
-                | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
-                | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            Self::running(client)
+        }
+    }
+
+    /// All that one output plays, by its device id: classic WASAPI loopback.
+    fn endpoint(device: &str) -> Result<Self> {
+        // SAFETY: plain COM calls on a thread that has COM.
+        let client = unsafe {
+            let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let device = all.GetDevice(&HSTRING::from(device)).context("the output it played on has gone")?;
+            device.Activate::<IAudioClient>(CLSCTX_ALL, None).context("opening the output")?
+        };
+        Self::running(client)
+    }
+
+    /// Starts capturing with a client that has just been opened.
+    fn running(client: IAudioClient) -> Result<Self> {
+        let format = pcm_format();
+        let flags = AUDCLNT_STREAMFLAGS_LOOPBACK
+            | AUDCLNT_STREAMFLAGS_EVENTCALLBACK
+            | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+            | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        // SAFETY: COM calls on a thread that has COM; `format` outlives `Initialize`, which copies it, and the event is
+        // closed if the capture doesn't start.
+        unsafe {
             client
                 .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 2_000_000, 0, &format, None)
                 .map_err(|e| anyhow!("starting the capture: {e}"))?;
@@ -445,6 +550,7 @@ impl Loopback {
                     resampler: Resampler::new(f64::from(RATE)),
                     since: Instant::now(),
                     frames: 0,
+                    heard: false,
                 }),
                 Err(e) => {
                     let _ = CloseHandle(event);
@@ -452,6 +558,11 @@ impl Loopback {
                 }
             }
         }
+    }
+
+    /// Whether any sound came since the last time it was asked.
+    fn take_heard(&mut self) -> bool {
+        std::mem::take(&mut self.heard)
     }
 
     /// Waits a little for sound and hands on what there is. Windows sends nothing while the app is quiet, so the
@@ -468,9 +579,9 @@ impl Loopback {
                     mono.resize(mono.len() + frames as usize, 0.0);
                 } else {
                     let pcm = std::slice::from_raw_parts(data as *const i16, frames as usize * CHANNELS);
-                    let scale = 1.0 / (CHANNELS as f32 * 32_768.0);
-                    let samples = pcm.as_chunks::<CHANNELS>().0;
-                    mono.extend(samples.iter().map(|f| f.iter().map(|&s| f32::from(s)).sum::<f32>() * scale));
+                    let (more, sound) = downmix(pcm);
+                    mono.extend(more);
+                    self.heard |= sound;
                 }
                 self.capture.ReleaseBuffer(frames)?;
             }
@@ -528,6 +639,71 @@ mod tests {
     }
 
     #[test]
+    fn where_an_app_sounds_is_the_output_it_plays_loudest_on() {
+        let all = tree(&[
+            (4, 0, "explorer.exe"),
+            (10, 4, "ms-teams.exe"),
+            (11, 10, "ms-teams.exe"), // its call engine, which is what plays
+            (20, 4, "spotify.exe"),
+            (30, 4, "transcriber.exe"),
+        ]);
+        let session = |pid, active, device: &str, peak| Session { pid, active, device: device.into(), peak };
+        let teams = Target::App("ms-teams.exe".into());
+        let sessions = [
+            session(10, true, "{ring}", 0.1),
+            session(11, true, "{speakers}", 0.4),
+            session(11, false, "{headset}", 0.9), // kept open, not playing
+            session(20, true, "{headset}", 0.6),
+            session(30, true, "{speakers}", 0.8), // this app
+        ];
+        assert_eq!(playing_on(&sessions, &all, &teams, 30), Some(("{speakers}".into(), 0.4)));
+        assert_eq!(playing_on(&sessions, &all, &Target::System, 30), Some(("{headset}".into(), 0.6)));
+        assert_eq!(playing_on(&sessions, &all, &Target::App("zoom.exe".into()), 30), None);
+        assert_eq!(playing_on(&sessions[2..3], &all, &teams, 30), None);
+    }
+
+    #[test]
+    fn a_capture_is_deaf_when_the_app_plays_and_nothing_comes() {
+        let mut d = Deafness::default();
+        // quiet, or heard as it plays: it works
+        assert!(!d.deaf(false, false));
+        assert!(!d.deaf(true, true));
+        assert!(!d.deaf(false, false));
+        // one look at it playing isn't enough: what it played may come a little later
+        assert!(!d.deaf(true, false));
+        assert!(d.deaf(true, false));
+        // pauses don't count either way
+        let mut d = Deafness::default();
+        assert!(!d.deaf(true, false));
+        assert!(!d.deaf(false, false));
+        assert!(d.deaf(true, false));
+        // anything heard starts over
+        let mut d = Deafness::default();
+        assert!(!d.deaf(true, false));
+        assert!(!d.deaf(true, true));
+        assert!(!d.deaf(true, false));
+    }
+
+    #[test]
+    fn zeros_are_not_sound() {
+        let (mono, heard) = downmix(&[0, 0, 0, 0]);
+        assert_eq!((mono, heard), (vec![0.0, 0.0], false));
+        // a sample cancelled by the other channel is still sound
+        let (mono, heard) = downmix(&[0, 0, 1, -1, 16_384, 16_384]);
+        assert_eq!((mono, heard), (vec![0.0, 0.0, 0.5], true));
+    }
+
+    #[test]
+    fn what_is_asked_of_windows_is_16_bit_stereo_at_48_khz() {
+        let f = pcm_format();
+        assert_eq!(
+            (f.wFormatTag, f.nChannels, f.nSamplesPerSec, f.wBitsPerSample),
+            (WAVE_FORMAT_PCM as u16, 2, 48_000, 16)
+        );
+        assert_eq!((f.nBlockAlign, f.nAvgBytesPerSec, f.cbSize), (4, 192_000, 0));
+    }
+
+    #[test]
     fn the_apps_that_hear_are_told_with_their_microphones() {
         let all = tree(&[
             (4, 0, "explorer.exe"),
@@ -537,7 +713,7 @@ mod tests {
             (21, 20, "chrome.exe"),
             (30, 4, "transcriber.exe"),
         ]);
-        let session = |pid, active, device: &str| Session { pid, active, device: device.into() };
+        let session = |pid, active, device: &str| Session { pid, active, device: device.into(), peak: 0.0 };
         let sessions = [
             session(11, true, "{a}"),  // Teams, through its web view
             session(21, false, "{a}"), // it isn't hearing, only could

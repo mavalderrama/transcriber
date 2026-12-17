@@ -32,7 +32,7 @@ cambiarlo. La regla completa está en [`.claude/rules/tdd.md`](../../.claude/rul
 | `crates/app/src/tests/programs.rs` | Lo que hace la app cuando un programa le pide transcribir, seguir o cancelar una tarea, poner nombres o detener una grabación |
 | `crates/app/src/translation.rs` | Qué frases se traducen y qué pasa con cada respuesta de macOS |
 | `crates/translate/tests` | Traducción y nombres con los modelos reales de macOS; se saltan si no están |
-| `crates/audio/src/windows` | En Windows: a qué app pertenece cada proceso (Teams y sus vistas web, Chrome y sus ayudantes), lo que se pide a Windows para escuchar una app, la lectura de archivos y el reproductor |
+| `crates/audio/src/windows` | En Windows: a qué app pertenece cada proceso (Teams y sus vistas web, Chrome y sus ayudantes), lo que se pide a Windows para escuchar una app, cuándo no entrega nada y por qué salida suena la app, la lectura de archivos y el reproductor |
 | `crates/app/src/platform/windows.rs` | En Windows: los textos y atajos, la hora local, el idioma y las fuentes |
 
 Algunas solo se ejecutan si se piden:
@@ -56,6 +56,8 @@ Ningún test abre el micrófono, graba la Mac, hace sonar nada ni usa tus datos.
   `transcriber-mcp.exe`.
   Que tu voz entre en la llamada y el botón la quite, que abrir la app dos veces muestre la misma ventana, y que transcriba con la
   CPU y con la GPU. Que el zip se abra en un equipo sin herramientas de desarrollo. Que no se ofrezca sugerir un nombre.
+  Con Teams, que a los dos segundos de oírse a alguien pase a grabar la salida, por altavoces y por auriculares Bluetooth,
+  y que una app que sí entrega su sonido (Chrome con un vídeo) no lo haga.
 
 ## Probar sin la interfaz
 
