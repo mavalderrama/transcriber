@@ -48,8 +48,10 @@ public func title(_ language: UnsafePointer<CChar>, _ text: UnsafePointer<CChar>
         } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
             return ["tooLong": ""]
         } catch {
-            // the same, as macOS 27 says it
+            // the same, as macOS 27 says it; the tools that come with macOS 26 don't know of it
+            #if compiler(>=6.4)
             if #available(macOS 27.0, *), case LanguageModelError.contextSizeExceeded = error { return ["tooLong": ""] }
+            #endif
             return ["error": error.localizedDescription]
         }
     }
