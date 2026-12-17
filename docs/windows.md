@@ -5,8 +5,8 @@ mismas fuentes, modelos, hablantes, biblioteca, temas, skins, API y MCP.
 
 ## Instalar
 
-1. Descarga `Transcriber-windows.zip` del último build de [Actions](https://github.com/mavalderrama/transcriber/actions/workflows/ci.yml) (o de
-   [Releases](https://github.com/mavalderrama/transcriber/releases), si lo hay) y descomprímelo donde quieras.
+1. Descarga **[Transcriber-windows.zip](https://github.com/mavalderrama/transcriber/releases/latest/download/Transcriber-windows.zip)** y
+   descomprime la carpeta entera donde quieras.
 2. Abre `Transcriber.exe`. Windows SmartScreen puede avisar de que la app no está firmada: pulsa «Más información» ›
    «Ejecutar de todas formas».
 
@@ -38,7 +38,8 @@ audio de las vistas web de Teams cuenta como Teams. Si cierras y vuelves a abrir
 **Si Windows no entrega el sonido de la app, se graba la salida donde suena.** Windows da el sonido de cada app por separado,
 pero el de las llamadas de Teams llega prácticamente en silencio. Cuando Windows indica que la app está sonando y en dos segundos no llega
 nada, Transcriber pasa a grabar el altavoz o los auriculares por donde suena. Desde ese momento se graba **todo lo que suena
-en esa salida**, también otras apps y los avisos. Si la app cambia de salida, la captura la sigue. Con «Todo el sistema» pasa
+en esa salida**, también otras apps y los avisos. Al elegir la app y en el aviso de grabación de un LLM se
+recuerda, pero la barra de grabación todavía no dice cuándo pasa. Si la app cambia de salida, la captura la sigue. Con «Todo el sistema» pasa
 lo mismo, y entonces también entra lo que reproduce Transcriber.
 
 ## Diferencias con macOS

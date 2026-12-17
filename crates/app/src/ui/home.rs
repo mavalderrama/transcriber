@@ -193,7 +193,15 @@ impl Workspace {
                         })
                     });
                 let both = line().child(record(cx)).child(pick);
-                div().flex().flex_col().gap(theme::space(3.)).child(both).child(about_my_voice(cx)).into_any_element()
+                let else_heard = what_else_is_heard(settings::get(cx).app.is_some(), cfg!(windows));
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(theme::space(3.))
+                    .child(both)
+                    .child(about_my_voice(cx))
+                    .children(else_heard.map(|text| theme::note(text, cx)))
+                    .into_any_element()
             }
             Source::Tab => div()
                 .flex()
@@ -359,6 +367,17 @@ pub fn model_menu(cx: &App) -> impl IntoElement + use<> {
         })
 }
 
+/// What may be recorded besides the app that's chosen, which the user has to know beforehand: Windows doesn't hand over
+/// the sound of some, and then it's their output that's heard.
+pub fn what_else_is_heard(one_app: bool, windows: bool) -> Option<&'static str> {
+    (one_app && windows).then(|| {
+        tr(
+            "Con algunas apps, como Teams, se graba todo lo que suene en la misma salida: también otras apps y avisos.",
+            "With some apps, such as Teams, all that plays on the same output is recorded: other apps and alerts too.",
+        )
+    })
+}
+
 /// How to send a Chrome tab.
 /// Whether the user is heard too, which isn't plain from choosing an app.
 fn about_my_voice(cx: &App) -> Div {
@@ -490,4 +509,17 @@ fn show_extension(cx: &App) {
     };
     let source = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../extension"));
     cx.reveal_path(&bundled.filter(|p| p.is_dir()).unwrap_or(source));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::what_else_is_heard;
+
+    #[test]
+    fn on_windows_its_told_that_more_than_the_app_may_be_recorded() {
+        assert!(what_else_is_heard(true, true).unwrap().contains("Teams"));
+        assert_eq!(what_else_is_heard(true, false), None);
+        // the whole system is everything already
+        assert_eq!(what_else_is_heard(false, true), None);
+    }
 }

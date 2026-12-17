@@ -232,6 +232,7 @@ impl Workspace {
             (_, Some(name)) => name,
         };
         let with_me = matches!(source, Source::App(_)) && settings::get(cx).my_voice;
+        let else_heard = crate::ui::home::what_else_is_heard(matches!(source, Source::App(Some(_))), cfg!(windows));
         let app = cx.entity();
         let since = Instant::now();
         let (who, what) = (client.clone(), name.clone());
@@ -269,6 +270,7 @@ impl Workspace {
                                         "If you're in a call, your voice will be recorded too.",
                                     ))
                                 })
+                                .children(else_heard)
                                 .child(theme::note(
                                     fill(
                                         tr("Sin respuesta, será que no en {} s.", "With no answer, it's a no in {} s."),
