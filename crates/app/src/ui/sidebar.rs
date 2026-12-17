@@ -17,7 +17,6 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use std::collections::HashMap;
 use transcriber_engine::history::{self, Entry, Folder, Kind};
-use transcriber_engine::recogniser::Device;
 
 pub fn kind_icon(kind: Kind) -> &'static str {
     match kind {
@@ -421,7 +420,7 @@ impl Workspace {
 
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let s = settings::get(cx);
-        let device = if s.device == Device::Gpu { "GPU" } else { "CPU" };
+        let device = s.device.here().name();
         div()
             .flex_none()
             .flex()

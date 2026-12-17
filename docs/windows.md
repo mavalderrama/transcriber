@@ -10,7 +10,13 @@ mismas fuentes, modelos, hablantes, biblioteca, temas, skins, API y MCP.
 2. Abre `Transcriber.exe`. Windows SmartScreen puede avisar de que la app no está firmada: pulsa «Más información» ›
    «Ejecutar de todas formas».
 
-No hace falta instalar nada más ni dar permisos especiales para capturar otras apps.
+No hace falta instalar nada más ni dar permisos especiales para capturar otras apps. El zip lleva lo que necesita: no muevas
+`Transcriber.exe` fuera de su carpeta.
+
+El procesador tiene que ser x64. El motor elige al abrirse la versión que mejor le va, y usa la tarjeta gráfica si tiene un
+controlador con Vulkan. En Ajustes › Modelos se ve qué hay, y se puede elegir la CPU si la GPU da problemas.
+
+Si abres Transcriber cuando ya está abierto, aparece la ventana que ya tenías.
 
 ## Transcribir una reunión de Teams
 
@@ -19,9 +25,12 @@ No hace falta instalar nada más ni dar permisos especiales para capturar otras 
    Teams**. Las apps que están sonando aparecen primero.
 3. Pulsa «Empezar a grabar» (Ctrl+R). El texto aparece mientras hablan; Teams se sigue oyendo con normalidad.
 
-Así se capta lo que se oye por Teams, es decir, a los demás: tu propia voz no pasa por los altavoces y no aparece. En
-macOS, «Incluir mi voz en las llamadas» la añade; en Windows todavía no existe. Si también la quieres, usa la fuente Micrófono
-con los altavoces en lugar de auriculares, que capta a todos con algo menos de calidad.
+**También se incluye tu voz**, solo mientras Teams usa el micrófono. Se ve en la barra de grabación, y ahí la puedes quitar. Para
+no incluirla nunca, desactiva «Incluir mi voz en las llamadas» en Ajustes › General. Cómo funciona, en
+[Llamadas](uso/transcribir.md#llamadas).
+
+Si la barra dice «sin tu voz» aunque no la hayas quitado, Windows no deja usar el micrófono: activa «Permitir que las
+aplicaciones de escritorio accedan al micrófono» en Configuración › Privacidad y seguridad › Micrófono.
 
 Funciona igual con cualquier otra app (Zoom, Meet en Chrome, Spotify…). Una app incluye los procesos que lanza, así que el
 audio de las vistas web de Teams cuenta como Teams. Si cierras y vuelves a abrir la app mientras grabas, la captura la sigue.
@@ -32,9 +41,9 @@ audio de las vistas web de Teams cuenta como Teams. Si cierras y vuelves a abrir
 |---|---|---|
 | Captura de apps | Core Audio | WASAPI, por proceso |
 | Archivos | Lo que abra macOS | MP3, AAC/M4A/MP4, FLAC, WAV, Ogg Vorbis, MKV/WebM. **No** Opus: ni las notas de voz de WhatsApp ni muchos WebM |
-| GPU | Metal | Vulkan, si se compila con `FEATURES=vulkan`; si no, la CPU |
+| GPU | Metal | Vulkan, si el equipo lo tiene; si no, la CPU |
 | Traducción | La de Apple | No disponible: el menú no aparece |
-| Tu voz en las llamadas | Sí | No: el ajuste no aparece y el micrófono no se abre |
+| Tu voz en las llamadas | Sí | Sí |
 | Nombres sugeridos para las grabaciones | Con el modelo de Apple | No: el ajuste no aparece y se quedan con su nombre |
 | Enlaces `transcriber://` | Sí | No |
 | Atajos | ⌘ | Ctrl (barra lateral Ctrl+B, detalles Ctrl+Shift+I, pantalla completa F11) |
@@ -48,14 +57,14 @@ Necesitas:
 - [Rust](https://rustup.rs). La versión está fijada en `rust-toolchain.toml`.
 - Visual Studio Build Tools con «Desarrollo para el escritorio con C++».
 - [CMake](https://cmake.org/download/).
-- Para la GPU, el [Vulkan SDK](https://vulkan.lunarg.com/).
+- Para la GPU, el [Vulkan SDK](https://vulkan.lunarg.com/). Sin él, la app compila igual y solo usa la CPU.
 
 ```powershell
-./scripts/bundle.ps1                    # dist\Transcriber y dist\Transcriber-windows.zip
-$env:FEATURES = "vulkan"; ./scripts/bundle.ps1   # con GPU por Vulkan
+./scripts/bundle.ps1          # dist\Transcriber y dist\Transcriber-windows.zip
+./scripts/check-windows.ps1   # que no le falte nada para abrirse en un Windows sin nada instalado
 ```
 
-La carpeta lleva la app, `transcriber-mcp.exe` y la extensión de Chrome. Para el MCP, usa la ruta de
+La carpeta lleva la app, `transcriber-mcp.exe`, la extensión de Chrome, las bibliotecas del motor y las de Visual C++, y un `LEEME.txt` (`scripts/LEEME.txt`) con los requisitos y cómo abrirla. Para el MCP, usa la ruta de
 `transcriber-mcp.exe`; la app la muestra en Ajustes › API y MCP.
 
 El workflow `.github/workflows/ci.yml` comprueba el formato, pasa clippy y las pruebas en Windows y en macOS, y deja el zip de

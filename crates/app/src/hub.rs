@@ -245,7 +245,7 @@ impl Hub {
         self.benchmarking = true;
         let load = self.load(cx);
         let s = settings::get(cx);
-        let name = format!("{} · {}", s.model().name, if s.device == Device::Gpu { "GPU" } else { "CPU" });
+        let name = format!("{} · {}", s.model().name, s.device.here().name());
         cx.spawn(async move |this, cx| {
             let result = match load.await {
                 Ok(models) => cx.background_spawn(async move { crate::measure::run(&*models.recogniser) }).await,

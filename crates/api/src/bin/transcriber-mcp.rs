@@ -46,11 +46,27 @@ fn open(app: &std::path::Path) {
     let _ = std::process::Command::new("/usr/bin/open").arg("-g").arg(app).status();
     // the app's own input and output stay apart from this program's, which are its messages with the client
     #[cfg(windows)]
-    let _ = std::process::Command::new(app)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    {
+        keep_to_itself();
+        let _ = std::process::Command::new(app)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    }
+}
+
+/// What this program starts gets every handle that can be inherited, even with others in their place: the app would hold
+/// the client's end open after this one is gone, and the client wouldn't know it has ended.
+#[cfg(windows)]
+fn keep_to_itself() {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation};
+    let own = [std::io::stdin().as_raw_handle(), std::io::stdout().as_raw_handle(), std::io::stderr().as_raw_handle()];
+    for handle in own {
+        // SAFETY: changes a flag of this process's own handles; one that isn't there is refused.
+        let _ = unsafe { SetHandleInformation(HANDLE(handle), HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)) };
+    }
 }
 
 /// Opens the app behind the others, if it isn't open, and waits for it to answer.

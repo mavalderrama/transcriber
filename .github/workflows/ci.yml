@@ -17,6 +17,22 @@ jobs:
       - name: Rust
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Vulkan SDK
+        shell: pwsh
+        env:
+          VERSION: 1.4.370.0
+          SHA256: 05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = "$env:RUNNER_TEMP\vulkan-sdk.exe"
+          curl.exe -fsSL --retry 3 -o $installer "https://sdk.lunarg.com/sdk/download/$env:VERSION/windows/vulkansdk-windows-X64-$env:VERSION.exe"
+          if ((Get-FileHash $installer).Hash -ne $env:SHA256) { throw "that isn't the Vulkan SDK that was expected" }
+          $to = "C:\VulkanSDK\$env:VERSION"
+          Start-Process -Wait $installer -ArgumentList "--root", $to, "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          if (-not (Test-Path "$to\Bin\glslc.exe")) { throw "the Vulkan SDK wasn't installed" }
+          "VULKAN_SDK=$to" >> $env:GITHUB_ENV
+          "CMAKE_PREFIX_PATH=$to" >> $env:GITHUB_ENV
+          "$to\Bin" >> $env:GITHUB_PATH
       - name: Format
         run: cargo fmt --all --check
       - name: Lint

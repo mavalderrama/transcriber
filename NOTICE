@@ -8,6 +8,7 @@ Licensed under the Apache License 2.0 (see LICENSE). It includes or uses:
 - ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT.
 - Sonora (https://github.com/dignifiedquire/sonora), a Rust port of WebRTC's audio processing, BSD 3-Clause.
 - Symphonia (https://github.com/pdeljanov/Symphonia), MPL 2.0, unmodified. On Windows it reads audio and video files.
+- Microsoft Visual C++ runtime libraries, in the Windows version, under Microsoft's redistribution terms.
 - Icons from Lucide (https://lucide.dev), ISC.
 - GPUI (https://gpui.rs) and GPUI Kit (https://github.com/longbridge/gpui-kit), Apache 2.0.
 

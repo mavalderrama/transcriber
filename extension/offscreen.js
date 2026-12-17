@@ -1,4 +1,4 @@
-// Captures the tab, goes on playing it, and sends its sound to the app on this Mac.
+// Captures the tab, goes on playing it, and sends its sound to the app on this computer.
 const ADDRESS = "ws://127.0.0.1:47813";
 const tell = (m) => chrome.runtime.sendMessage({ to: "background", ...m });
 

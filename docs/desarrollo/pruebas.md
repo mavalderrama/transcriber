@@ -53,7 +53,9 @@ Ningún test abre el micrófono, graba la Mac, hace sonar nada ni usa tus datos.
 - Los permisos de macOS, al aceptarlos y al rechazarlos.
 - En Windows: una reunión real de Teams (con la app abierta antes y después de empezar), una app que se cierra y se vuelve a
   abrir mientras graba, todo el sistema, el micrófono, la reproducción a otra velocidad y abrir la app desde
-  `transcriber-mcp.exe`. Que ni los ajustes ni el menú de una grabación ofrezcan tu voz en las llamadas o sugerir un nombre.
+  `transcriber-mcp.exe`.
+  Que tu voz entre en la llamada y el botón la quite, que abrir la app dos veces muestre la misma ventana, y que transcriba con la
+  CPU y con la GPU. Que el zip se abra en un equipo sin herramientas de desarrollo. Que no se ofrezca sugerir un nombre.
 
 ## Probar sin la interfaz
 

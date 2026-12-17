@@ -1,4 +1,5 @@
 //! Runs the models and drives a transcription. Nothing here knows about the UI.
+pub mod device;
 pub mod files;
 pub mod history;
 pub mod models;

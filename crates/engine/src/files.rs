@@ -16,6 +16,18 @@ pub fn folder() -> PathBuf {
     home.join("Library/Application Support/Transcriber")
 }
 
+/// Takes a folder for this app alone, until what it gives is dropped or the app ends, however it does. `None` if another
+/// has it: two of them would write over each other's library.
+pub fn claim(folder: &Path) -> Result<Option<std::fs::File>> {
+    std::fs::create_dir_all(folder)?;
+    let file = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(folder.join("in-use"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
 /// Reads a JSON file; the default if it isn't there. One that can't be read is put aside, not overwritten.
 pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
     read(&folder().join(name))
@@ -69,6 +81,21 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"second");
         let left: Vec<_> = std::fs::read_dir(path.parent().unwrap()).unwrap().map(|f| f.unwrap().file_name()).collect();
         assert_eq!(left, ["settings.json"]);
+    }
+
+    #[test]
+    fn a_folder_is_one_apps_at_a_time() {
+        let home = tempfile::tempdir().unwrap();
+        let mine = home.path().join("not made yet");
+        let first = claim(&mine).unwrap();
+        assert!(first.is_some());
+        assert!(claim(&mine).unwrap().is_none());
+        assert!(claim(&home.path().join("another")).unwrap().is_some());
+        drop(first);
+        assert!(claim(&mine).unwrap().is_some());
+        // what can't be told isn't taken for another app
+        std::fs::write(home.path().join("file"), "").unwrap();
+        assert!(claim(&home.path().join("file")).is_err());
     }
 
     #[test]

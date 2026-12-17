@@ -18,6 +18,9 @@ transcriber-core = { path = "../core" }
 transcriber-engine = { path = "../engine" }
 ureq = "3"
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation"] }
+
 [dev-dependencies]
 rmcp = { version = "3", features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
 tempfile = "3"

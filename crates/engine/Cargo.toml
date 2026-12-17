@@ -20,10 +20,12 @@ ureq = "3"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
+# in libraries of its own: one for each generation of processors, and the GPU's, which isn't needed to open the app
+transcribe-cpp = { version = "0.6", features = ["dynamic-backends"] }
 windows = { version = "0.62", features = ["Win32_Storage_FileSystem"] }
 
 [features]
-# Runs the models on the GPU through Vulkan on Windows and Linux; it needs the Vulkan SDK to build.
+# Runs the models on the GPU through Vulkan on Windows, if the computer has one; it needs the Vulkan SDK to build.
 vulkan = ["transcribe-cpp/vulkan"]
 
 [dev-dependencies]

@@ -15,7 +15,7 @@ use gpui_kit::*;
 use std::path::PathBuf;
 use transcriber_core::language;
 use transcriber_engine::models::{Model, store};
-use transcriber_engine::recogniser::Device;
+use transcriber_engine::recogniser::devices;
 
 /// A menu entry that ticks the current choice and does something.
 pub fn choice(
@@ -334,11 +334,14 @@ pub fn language_menu(model: &Model, cx: &App) -> impl IntoElement + use<> {
 /// The models that are here, the device, and the way to more.
 pub fn model_menu(cx: &App) -> impl IntoElement + use<> {
     let s = settings::get(cx);
-    let (model, device) = (s.model(), s.device);
+    let (model, device) = (s.model(), s.device.here());
     let here: Vec<Model> = store().speech().into_iter().filter(|m| store().is_stored(m) || m.id == model.id).collect();
-    let name = if device == Device::Gpu { "GPU" } else { "CPU" };
-    Button::new("model").small().ghost().label(format!("{} · {name}", model.name)).dropdown_caret(true).dropdown_menu(
-        move |menu, _, _| {
+    Button::new("model")
+        .small()
+        .ghost()
+        .label(format!("{} · {}", model.name, device.name()))
+        .dropdown_caret(true)
+        .dropdown_menu(move |menu, _, _| {
             let menu = here.iter().fold(menu, |menu, m| {
                 let absent = if store().is_stored(m) { "" } else { tr("  ·  por descargar", "  ·  to download") };
                 let this = m.clone();
@@ -346,16 +349,14 @@ pub fn model_menu(cx: &App) -> impl IntoElement + use<> {
                     crate::hub::use_model(&this, cx);
                 })
             });
-            let devices = [(Device::Gpu, "GPU"), (Device::Cpu, "CPU")];
-            let menu = devices.iter().fold(menu.separator(), |menu, &(d, label)| {
-                choice(menu, label, d == device, move |_, cx| settings::change(cx, |s| s.device = d))
+            let menu = devices().iter().fold(menu.separator(), |menu, &d| {
+                choice(menu, d.name(), d == device, move |_, cx| settings::change(cx, |s| s.device = d))
             });
             let more = tr("Más modelos…", "More models…");
             choice(menu.separator(), more, false, |_, cx| {
                 crate::ui::settings::open(crate::ui::settings::Page::Models, cx)
             })
-        },
-    )
+        })
 }
 
 /// How to send a Chrome tab.

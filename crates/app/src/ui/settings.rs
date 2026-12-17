@@ -21,7 +21,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::time::Duration;
 use transcriber_engine::models::{self, CATALOG, HubFile, Model, Times, VOICE, store};
-use transcriber_engine::recogniser::Device;
+use transcriber_engine::recogniser::devices;
 use transcriber_engine::{files, history, session};
 use transcriber_translate::title::Status;
 
@@ -369,8 +369,8 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .gap(theme::space(5.))
-            // both are macOS's: the voice through Core Audio, the names from its language model
-            .children(cfg!(target_os = "macos").then_some(calls))
+            .child(calls)
+            // from macOS's language model
             .children(cfg!(target_os = "macos").then_some(names))
             .child(heading(tr("ATAJOS", "SHORTCUTS"), cx))
             .child(
@@ -531,12 +531,12 @@ impl SettingsWindow {
                             }),
                     )
             }));
-        let device = settings::get(cx).device;
-        let devices = [(Device::Gpu, "GPU"), (Device::Cpu, "CPU")].map(|(d, label)| {
-            Button::new(label)
+        let device = settings::get(cx).device.here();
+        let devices = devices().iter().map(|&d| {
+            Button::new(d.name())
                 .small()
                 .ghost()
-                .label(label)
+                .label(d.name())
                 .selected(d == device)
                 .on_click(move |_, _, cx| settings::change(cx, |s| s.device = d))
         });

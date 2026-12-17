@@ -17,7 +17,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_SHIFT};
 use windows::Win32::UI::Shell::{
     FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW, SHFileOperationW,
 };
-use windows::core::{BOOL, PCWSTR, w};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, IsIconic, MB_ICONINFORMATION, MessageBoxW, SW_RESTORE, SetForegroundWindow, ShowWindow,
+};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 /// Ends the process at once, without running exit handlers.
 pub fn exit_now() -> ! {
@@ -26,6 +29,54 @@ pub fn exit_now() -> ! {
         let _ = TerminateProcess(GetCurrentProcess(), 0);
     }
     std::process::abort()
+}
+
+/// Takes the library for this app, until what it gives is dropped. `None` if another Transcriber has it, which is then
+/// brought to the front.
+pub fn take_place() -> Option<Option<std::fs::File>> {
+    let mut place = None;
+    let claim = || match transcriber_engine::files::claim(&transcriber_engine::files::folder()) {
+        Ok(Some(file)) => {
+            place = Some(file);
+            true
+        }
+        Ok(None) => false,
+        Err(e) => {
+            eprintln!("the library's folder: {e:#}");
+            true // it can't be told: better to open, which says what is wrong with the folder
+        }
+    };
+    let mut shown = false;
+    let show = || {
+        shown = show_other();
+        shown
+    };
+    if crate::one::may_open(claim, show, std::time::Duration::from_secs(10)) {
+        return Some(place);
+    }
+    if !shown {
+        let text = crate::i18n::tr(
+            "Transcriber ya está abierto, pero no responde. Ciérralo en el Administrador de tareas y vuelve a abrirlo.",
+            "Transcriber is open already, but it isn't answering. Close it in the Task Manager and open it again.",
+        );
+        // SAFETY: the texts outlive the call, which waits for the user to close the message.
+        unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Transcriber"), MB_ICONINFORMATION) };
+    }
+    None
+}
+
+/// Brings the window of the Transcriber that's open to the front, if it has one yet.
+fn show_other() -> bool {
+    // SAFETY: plain calls with a window that Windows gives; if it's closed meanwhile, they do nothing.
+    unsafe {
+        // by GPUI's kind of window too: a browser showing the app's page has the same title
+        let Ok(window) = FindWindowW(w!("Zed::Window"), w!("Transcriber")) else { return false };
+        if IsIconic(window).as_bool() {
+            let _ = ShowWindow(window, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(window);
+    }
+    true
 }
 
 /// The font families installed, by their English names.

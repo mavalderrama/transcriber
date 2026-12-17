@@ -31,13 +31,14 @@ En `~/Library/Application Support/Transcriber` (en Windows, `%APPDATA%\Transcrib
 | `themes/`, `skins/` | Temas y skins que añadas o crees |
 | `settings.json` | Ajustes |
 | `api-key` | Clave de la API; solo la puede leer tu usuario |
+| `in-use` | Vacío. En Windows, evita abrir la app dos veces |
 
 Nada de esto se cifra aparte: lo protege tu cuenta de macOS y FileVault, si lo usas.
 
 ## Tu micrófono
 
 Se escucha cuando grabas con la fuente «Micrófono» y, al grabar una app o una pestaña, solo mientras esa app lo usa, como en una llamada.
-Siempre se ve en la barra de grabación y en el indicador naranja de macOS. Se puede desactivar en Ajustes › General.
+Siempre se ve en la barra de grabación y en el indicador de macOS o de Windows. Se puede desactivar en Ajustes › General.
 
 ## Quién puede entrar
 

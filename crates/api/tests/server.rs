@@ -384,18 +384,34 @@ async fn the_bundled_program_says_so_if_the_app_is_off() {
     assert!(format!("{e:?}").contains("settings"), "{e:?}");
 }
 
-/// On Windows the program opens the app itself, which mustn't write among the program's messages nor read them.
+/// On Windows the program opens the app itself, which mustn't write among the program's messages, nor keep the client
+/// waiting for more once the program ends: the app goes on.
 #[cfg(windows)]
 #[test]
 fn the_app_it_opens_keeps_out_of_its_messages() {
-    use std::io::Write;
+    use std::io::{Read, Write};
     use std::process::{Command, Stdio};
+    use std::time::Duration;
     let folder = tempfile::tempdir().unwrap();
     let program = folder.path().join("transcriber-mcp.exe");
     std::fs::copy(env!("CARGO_BIN_EXE_transcriber-mcp"), &program).unwrap();
-    // a stand-in for the app that writes as soon as it starts
-    let system = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
-    std::fs::copy(system.join("whoami.exe"), folder.path().join("transcriber.exe")).unwrap();
+    // a stand-in for the app: it writes as soon as it starts, and stays open until it's told to end
+    let (code, app) = (folder.path().join("app.rs"), folder.path().join("transcriber.exe"));
+    std::fs::write(
+        &code,
+        r#"fn main() {
+            println!("noise");
+            let here = std::env::current_exe().unwrap();
+            std::fs::write(here.with_file_name("started"), "").unwrap();
+            for _ in 0..900 {
+                if here.with_file_name("end").exists() { break }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            let _ = std::fs::write(here.with_file_name("ended"), "");
+        }"#,
+    )
+    .unwrap();
+    assert!(Command::new("rustc").arg(&code).arg("-o").arg(&app).status().unwrap().success());
     let mut running = Command::new(&program)
         .env("TRANSCRIBER_API_PORT", "1")
         .env("TRANSCRIBER_HOME", folder.path())
@@ -406,7 +422,20 @@ fn the_app_it_opens_keeps_out_of_its_messages() {
     let hello =
         json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "clientInfo": { "name": "t" } } });
     writeln!(running.stdin.take().unwrap(), "{hello}").unwrap();
-    let out = String::from_utf8(running.wait_with_output().unwrap().stdout).unwrap();
+    let mut from = running.stdout.take().unwrap();
+    let (to, read) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut out = String::new();
+        from.read_to_string(&mut out).unwrap();
+        to.send(out).unwrap();
+    });
+    // it gives the app 25 s to answer, and the stand-in would go on for 90
+    let out = read.recv_timeout(Duration::from_secs(50));
+    let (started, ended) = (folder.path().join("started").exists(), folder.path().join("ended").exists());
+    std::fs::write(folder.path().join("end"), "").unwrap();
+    running.wait().unwrap();
+    assert!(started && !ended, "the stand-in wasn't open");
+    let out = out.expect("the client was left waiting");
     let lines: Vec<&str> = out.lines().filter(|l| !l.trim().is_empty()).collect();
     assert_eq!(lines.len(), 1, "{out}");
     let answer: Value = serde_json::from_str(lines[0]).unwrap_or_else(|_| panic!("{out}"));

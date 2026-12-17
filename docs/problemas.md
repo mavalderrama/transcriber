@@ -62,6 +62,14 @@ el [inspector](uso/hablantes.md).
 
 **Cambié un archivo de letra y sigue la anterior.** Reinicia la app: las letras no se pueden descargar de la memoria.
 
+## Windows
+
+**«Transcriber ya está abierto, pero no responde».** Ciérralo en el Administrador de tareas y ábrelo otra vez.
+
+**Se cierra o falla al transcribir con la GPU.** Elige CPU en Ajustes › Modelos y actualiza el controlador de la tarjeta gráfica.
+
+El resto, en [Windows](windows.md).
+
 ## Obsidian
 
 **El panel pide abrir Transcriber.** Tiene que estar abierto y con la API encendida en Ajustes › API y MCP.

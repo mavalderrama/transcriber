@@ -1,9 +1,9 @@
-// Shares a tab's sound with the app on this Mac, and shows the transcript as the app makes it.
+// Shares a tab's sound with the app on this computer, and shows the transcript as the app makes it.
 const TEXT = {
   es: {
     what: "Transcribir una pestaña", choose: "Elegir una pestaña", another: "Otra pestaña", copy: "Copiar", copied: "Copiado",
     how: "Chrome te preguntará cuál. Deja activada la opción de compartir también su audio.",
-    keep: "Se transcribe en esta Mac. Deja esta página abierta mientras tanto; puede estar en segundo plano.",
+    keep: "Se transcribe en este equipo. Deja esta página abierta mientras tanto; puede estar en segundo plano.",
     heard: "Escuchando la pestaña y tu voz", leftOut: "Escuchando la pestaña, sin tu voz", mute: "Quitar mi voz",
     muteTip: "Silenciarte en la llamada no siempre te silencia aquí. Para volver a incluirla, usa Transcriber.",
     stop: "Detener", follow: "Seguir lo último", listening: "Escuchando la pestaña", finishing: "Terminando…", loading: "Preparando…",
@@ -22,7 +22,7 @@ const TEXT = {
   en: {
     what: "Transcribe a tab", choose: "Choose a tab", another: "Another tab", copy: "Copy", copied: "Copied",
     how: "Chrome will ask which one. Leave the option to share its audio on.",
-    keep: "It's transcribed on this Mac. Keep this page open meanwhile; it can be in the background.",
+    keep: "It's transcribed on this computer. Keep this page open meanwhile; it can be in the background.",
     heard: "Listening to the tab and your voice", leftOut: "Listening to the tab, without your voice", mute: "Leave my voice out",
     muteTip: "Muting yourself in the call doesn't always mute you here. To include it again, use Transcriber.",
     stop: "Stop", follow: "Follow the latest", listening: "Listening to the tab", finishing: "Finishing…", loading: "Getting ready…",

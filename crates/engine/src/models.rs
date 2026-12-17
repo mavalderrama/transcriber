@@ -448,6 +448,7 @@ fn inspect(path: &Path) -> Result<Details> {
     let mut magic = [0; 4];
     File::open(path).with_context(|| format!("can't open {}", path.display()))?.read_exact(&mut magic).ok();
     ensure!(&magic == b"GGUF", "this isn't a GGUF file");
+    crate::device::devices(); // which has the engine ready
     let options = ModelOptions { metadata_only: true, ..Default::default() };
     let model = Engine::load_with(path, &options).context("transcribe.cpp doesn't know this kind of model")?;
     ensure!(model.roles().contains(Role::Asr), "this model doesn't transcribe");

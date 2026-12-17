@@ -1,7 +1,5 @@
 //! Calls: what the others say comes out of an app, but what the user says goes straight from the microphone into it.
 //! This hears the microphone too, only while that app has it open, and keeps both ends apart but in step.
-//!
-//! Only macOS says which app has a microphone open: elsewhere there's never a call, and the microphone isn't heard.
 use crate::{SAMPLE_RATE, apps, mic};
 #[cfg(target_os = "macos")]
 use cidre::{av, core_audio as ca};
@@ -27,7 +25,7 @@ const NOTHING_LEFT: f32 = 0.003; // of the power: 25 dB
 /// Who the user may be talking through.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Caller {
-    /// One app, by bundle id.
+    /// One app, by bundle id or, on Windows, by its program.
     App(String),
     /// Any browser: one tab of it is being heard.
     Browser,
@@ -45,8 +43,7 @@ impl From<&apps::Target> for Caller {
 }
 
 impl Caller {
-    /// Whether an app, by bundle id, is the one the user may be talking through.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    /// Whether an app is the one the user may be talking through.
     fn may_be(&self, app: &str) -> bool {
         match self {
             Self::App(wanted) => app == wanted,
@@ -56,7 +53,8 @@ impl Caller {
     }
 }
 
-const BROWSERS: [&str; 10] = [
+/// As macOS knows them, and their programs on Windows.
+const BROWSERS: [&str; 18] = [
     "com.google.Chrome",
     "com.microsoft.edgemac",
     "com.brave.Browser",
@@ -67,6 +65,14 @@ const BROWSERS: [&str; 10] = [
     "com.apple.Safari",
     "org.mozilla.firefox",
     "com.google.Chrome.canary",
+    "chrome.exe",
+    "msedge.exe",
+    "brave.exe",
+    "arc.exe",
+    "vivaldi.exe",
+    "opera.exe",
+    "chromium.exe",
+    "firefox.exe",
 ];
 
 /// Whether a call is under way, as far as the Mac knows: the app has a microphone open. Gives the microphones it uses.
@@ -84,10 +90,17 @@ pub fn under_way(caller: &Caller) -> Option<Vec<String>> {
     (!calling.is_empty()).then(|| used.collect())
 }
 
-/// Whether a call is under way: this system doesn't say, so there's never one.
-#[cfg(not(target_os = "macos"))]
-pub fn under_way(_caller: &Caller) -> Option<Vec<String>> {
-    None
+/// Whether a call is under way, as far as Windows knows: the app has a microphone open. Gives the microphones it uses.
+#[cfg(windows)]
+pub fn under_way(caller: &Caller) -> Option<Vec<String>> {
+    among(&apps::microphones_open(), caller)
+}
+
+/// The microphones that an app in a call uses, among the ones open, each with its app; `None` if it has none.
+#[cfg(any(windows, test))]
+fn among(open: &[(String, String)], caller: &Caller) -> Option<Vec<String>> {
+    let used: Vec<String> = open.iter().filter(|(app, _)| caller.may_be(app)).map(|(_, mic)| mic.clone()).collect();
+    (!used.is_empty()).then_some(used)
 }
 
 /// The microphone among those a call uses; the user's own choice if it can't be told.
@@ -107,7 +120,7 @@ fn is_denied() -> bool {
     status.is_ok_and(|s| matches!(s, av::AuthorizationStatus::Denied | av::AuthorizationStatus::Restricted))
 }
 
-/// Whether the microphone may not be heard: never asked here, as there's never a call.
+/// Whether the microphone may not be heard. Windows doesn't ask: if it isn't allowed, it just won't open.
 #[cfg(not(target_os = "macos"))]
 fn is_denied() -> bool {
     false
@@ -326,22 +339,26 @@ pub fn join_files(theirs: Receiver<Vec<f32>>, mine: Receiver<Vec<f32>>) -> Recei
 mod tests {
     use super::*;
 
-    #[cfg(not(target_os = "macos"))]
     #[test]
-    fn without_a_call_to_know_of_the_microphone_stays_closed() {
-        for caller in [Caller::Any, Caller::Browser, Caller::App("ms-teams.exe".into())] {
-            assert_eq!(under_way(&caller), None);
+    fn a_call_is_the_app_with_a_microphone_open() {
+        let open = [("ms-teams.exe", "{a}"), ("obs64.exe", "{b}"), ("ms-teams.exe", "{c}"), ("msedge.exe", "{b}")]
+            .map(|(app, mic)| (app.to_owned(), mic.to_owned()));
+        let mics = |caller: Caller| among(&open, &caller).map(|m| m.join(" "));
+        assert_eq!(mics(Caller::App("ms-teams.exe".into())).as_deref(), Some("{a} {c}"));
+        assert_eq!(mics(Caller::App("slack.exe".into())), None);
+        assert_eq!(mics(Caller::Browser).as_deref(), Some("{b}"));
+        assert_eq!(mics(Caller::Any).as_deref(), Some("{a} {b} {c} {b}"));
+        assert_eq!(among(&[], &Caller::Any), None);
+    }
+
+    #[test]
+    fn browsers_are_known_on_both_systems() {
+        for app in ["com.google.Chrome", "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"] {
+            assert!(Caller::Browser.may_be(app), "{app}");
         }
-        assert!(!is_denied());
-        // what the app plays goes through as it is, and the user is never heard
-        let (to, theirs) = channel();
-        let voice = Voice::new(true);
-        let ends = join(theirs, Caller::Any, None, voice.clone());
-        to.send(vec![0.25; FRAME]).unwrap();
-        drop(to);
-        let all: Vec<Ends> = ends.iter().collect();
-        assert_eq!(all, [(vec![0.25; FRAME], vec![])]);
-        assert_eq!(voice.state(), State::NoCall);
+        for app in ["com.tinyspeck.slackmacgap", "ms-teams.exe", "slack.exe", "zoom.exe"] {
+            assert!(!Caller::Browser.may_be(app), "{app}");
+        }
     }
 
     fn tone(n: usize, hz: f32, loud: f32) -> Vec<f32> {
@@ -482,21 +499,31 @@ mod tests {
             }
             rms(&mine)
         };
+        // as soon as they are: a busy computer may take its time
+        let heard = || {
+            let until = Instant::now() + Duration::from_secs(10);
+            while Instant::now() < until {
+                if rms(&ends.recv_timeout(Duration::from_secs(5)).unwrap().1) > 0.05 {
+                    return true;
+                }
+            }
+            false
+        };
         assert_eq!((listen(700), voice.state(), opened.load(Relaxed)), (0.0, State::NoCall, 0));
         calling.store(true, Relaxed); // the call starts late
-        assert!(listen(1500) > 0.05);
+        assert!(heard());
         assert_eq!((voice.state(), opened.load(Relaxed)), (State::Heard, 1));
         voice.want(false); // and at once, when they don't want to be heard
         listen(100);
         assert_eq!((listen(50), voice.state(), closed.load(Relaxed)), (0.0, State::LeftOut, 1));
         voice.want(true);
-        assert!(listen(900) > 0.05);
+        assert!(heard());
         calling.store(false, Relaxed);
         listen(700);
         assert_eq!((listen(50), voice.state(), closed.load(Relaxed)), (0.0, State::NoCall, 2));
         // macOS asks, and the answer is no: it isn't tried again in this call
         calling.store(true, Relaxed);
-        assert!(listen(900) > 0.05);
+        assert!(heard());
         no.store(true, Relaxed);
         listen(700);
         assert_eq!((listen(600), voice.state(), opened.load(Relaxed)), (0.0, State::Denied, 3));

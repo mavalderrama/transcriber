@@ -31,7 +31,11 @@ Cada modelo hace una inferencia a la vez, aunque haya varias transcripciones en 
 
 `audio/call.rs` añade el micrófono mientras la app capturada lo usa. Mantiene las dos pistas a la par, aunque sus relojes difieran, y
 resta de la del usuario lo que sale por los altavoces (AEC3 de WebRTC, con `sonora`). `session::listen` transcribe cada pista por su
-lado con el mismo modelo, y `core/call.rs` las ordena por tiempo y descarta los ecos que queden. Se guarda la mezcla. En Windows no se sabe qué app tiene el micrófono abierto: nunca hay llamada y solo pasa lo que suena.
+lado con el mismo modelo, y `core/call.rs` las ordena por tiempo y descarta los ecos que queden. Se guarda la mezcla.
+Qué app usa el micrófono lo dice Core Audio en macOS, y en Windows sus sesiones de audio.
+
+`engine/device.rs` dice con qué se puede transcribir. En Windows, el motor va en bibliotecas aparte, una por generación de procesadores y
+otra para Vulkan, y se cargan las que sirven. `files::claim` evita que dos copias de la app escriban en la misma biblioteca.
 
 ## La app
 

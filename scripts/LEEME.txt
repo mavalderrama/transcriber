@@ -1,0 +1,59 @@
+TRANSCRIBER PARA WINDOWS                                    (English below)
+
+Transcribe en tu equipo, sin enviar el audio a ningún sitio.
+
+QUÉ NECESITAS
+- Windows 10 (versión 2004 o posterior) o Windows 11, de 64 bits (x64).
+- Internet la primera vez, para descargar el modelo de voz (unos 550 MB).
+- No hay que instalar nada más. Si tienes tarjeta gráfica, actualiza su
+  controlador; sin ella, se usa el procesador.
+
+CÓMO ABRIRLA
+1. Descomprime la carpeta entera donde quieras.
+2. Abre Transcriber.exe. No lo saques de su carpeta: necesita lo que hay al
+   lado.
+3. Si aparece «Windows protegió su PC», es porque la app no está firmada:
+   pulsa «Más información» y luego «Ejecutar de todas formas».
+
+GRABAR UNA LLAMADA
+Elige «App o sistema» y la app de la llamada, como Microsoft Teams. También se
+incluye tu voz, solo mientras esa app usa el micrófono; puedes quitarla en la
+barra de grabación. Avisa a los demás de que grabas.
+Si no sale tu voz, permite el micrófono a las aplicaciones de escritorio en
+Configuración > Privacidad y seguridad > Micrófono.
+
+SI ALGO FALLA
+- Se cierra o va mal con la GPU: elige CPU en Ajustes > Modelos.
+- Tus transcripciones están en %APPDATA%\Transcriber.
+
+Código, guía y problemas: https://github.com/mavalderrama/transcriber
+
+
+TRANSCRIBER FOR WINDOWS
+
+It transcribes on your computer, without sending the audio anywhere.
+
+WHAT YOU NEED
+- Windows 10 (version 2004 or later) or Windows 11, 64-bit (x64).
+- Internet the first time, to download the speech model (about 550 MB).
+- Nothing else to install. If you have a graphics card, update its driver;
+  without one, the processor is used.
+
+HOW TO OPEN IT
+1. Unzip the whole folder anywhere.
+2. Open Transcriber.exe. Keep it in its folder: it needs what is next to it.
+3. If "Windows protected your PC" appears, that's because the app isn't signed:
+   click "More info", then "Run anyway".
+
+RECORDING A CALL
+Choose "App or system" and the call's app, such as Microsoft Teams. Your voice
+is included too, only while that app uses the microphone; you can leave it out
+in the recording bar. Tell the others that you're recording.
+If your voice is missing, allow the microphone for desktop apps in
+Settings > Privacy & security > Microphone.
+
+IF SOMETHING GOES WRONG
+- It closes or misbehaves with the GPU: choose CPU in Settings > Models.
+- Your transcripts are in %APPDATA%\Transcriber.
+
+Code, guide and issues: https://github.com/mavalderrama/transcriber

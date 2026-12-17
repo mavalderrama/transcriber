@@ -1,4 +1,5 @@
 //! The speech and voice models, loaded and ready. One inference runs at a time.
+pub use crate::device::{Device, devices};
 use crate::models::{self, Times, VOICE};
 use crate::words::words;
 use anyhow::{Context, Result};
@@ -6,18 +7,11 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
-use transcribe_cpp::{Backend, Feature, Model, ModelOptions, RunOptions, Session, TimestampKind, TranscriptStyle};
+use transcribe_cpp::{Feature, Model, ModelOptions, RunOptions, Session, TimestampKind, TranscriptStyle};
 use transcriber_core::fbank::{N_MEL, fbank};
 use transcriber_core::speakers::{Print, unit};
 use transcriber_core::types::Recognised;
 use transcriber_core::{chunker, guard, language};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum Device {
-    #[default]
-    Gpu,
-    Cpu,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Options {
@@ -103,14 +97,7 @@ impl Recogniser {
     }
 
     pub fn open(path: &Path, device: Device) -> Result<Self> {
-        let backend = match device {
-            Device::Gpu if cfg!(target_os = "macos") => Backend::Metal,
-            Device::Gpu if cfg!(feature = "vulkan") => Backend::Vulkan,
-            // the best there is in this build: the CPU, in one without a GPU backend
-            Device::Gpu => Backend::Auto,
-            Device::Cpu => Backend::Cpu,
-        };
-        let options = ModelOptions { backend, ..Default::default() };
+        let options = ModelOptions { backend: device.backend(), ..Default::default() };
         let model = Model::load_with(path, &options).context("couldn't load the speech model")?;
         let caps = model.capabilities()?;
         Ok(Self {

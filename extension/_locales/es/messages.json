@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Envía el sonido de una pestaña a la app Transcriber de esta Mac."
+    "message": "Envía el sonido de una pestaña a la app Transcriber de este equipo."
   },
   "start": {
     "message": "Transcribir esta pestaña"

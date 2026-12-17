@@ -112,6 +112,18 @@ fn the_page_comes_whole_and_closed_to_others() {
     );
 }
 
+/// The same page and extension serve both: they don't say which system they're on.
+#[test]
+fn what_the_browser_shows_is_true_on_any_system() {
+    for text in [
+        include_str!("../assets/page.js"),
+        include_str!("../../../extension/_locales/es/messages.json"),
+        include_str!("../../../extension/_locales/en/messages.json"),
+    ] {
+        assert!(!text.contains("esta Mac") && !text.contains("this Mac"), "{text}");
+    }
+}
+
 #[test]
 fn only_the_page_itself_reaches_the_socket() {
     let (_server, host) = server();

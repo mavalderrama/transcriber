@@ -13,16 +13,16 @@ use windows::Win32::Media::Audio::{
     AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
     AUDIOCLIENT_ACTIVATION_PARAMS, AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
     AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS, ActivateAudioInterfaceAsync, AudioSessionStateActive, DEVICE_STATE_ACTIVE,
-    IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
+    EDataFlow, IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
     IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient, IAudioSessionControl2,
     IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
     PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVE_FORMAT_PCM,
-    WAVEFORMATEX, eRender,
+    WAVEFORMATEX, eCapture, eRender,
 };
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
 use windows::Win32::System::Com::{
-    BLOB, CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+    BLOB, CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -112,24 +112,39 @@ fn owner(pid: u32, all: &HashMap<u32, Process>) -> Option<u32> {
     Some(at)
 }
 
-/// The processes with an audio session open on any output, and whether each is playing now.
-fn sessions() -> Result<Vec<(u32, bool)>> {
+/// A process using a device, to play or to hear.
+struct Session {
+    pid: u32,
+    /// Sound is going through it now; one that isn't is only kept open.
+    active: bool,
+    device: String,
+}
+
+/// The audio sessions open on the outputs, or on the microphones.
+fn sessions(flow: EDataFlow) -> Result<Vec<Session>> {
     let mut out = vec![];
     // SAFETY: plain COM calls on a thread that has COM.
     unsafe {
-        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let outputs = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
-        for i in 0..outputs.GetCount()? {
-            let Ok(manager) = outputs.Item(i).and_then(|d| d.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
-            else {
-                continue;
-            };
+        let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let devices = all.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
+        for i in 0..devices.GetCount()? {
+            let Ok(device) = devices.Item(i) else { continue };
+            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+            let name = device.GetId().map_or_else(
+                |_| String::new(),
+                |id| {
+                    let name = id.to_string().unwrap_or_default();
+                    CoTaskMemFree(Some(id.as_ptr().cast_const().cast()));
+                    name
+                },
+            );
             let Ok(list) = manager.GetSessionEnumerator() else { continue };
             for j in 0..list.GetCount().unwrap_or(0) {
                 let Ok(session) = list.GetSession(j).and_then(|s| s.cast::<IAudioSessionControl2>()) else { continue };
                 let pid = session.GetProcessId().unwrap_or(0);
                 if pid != 0 {
-                    out.push((pid, session.GetState().is_ok_and(|s| s == AudioSessionStateActive)));
+                    let active = session.GetState().is_ok_and(|s| s == AudioSessionStateActive);
+                    out.push(Session { pid, active, device: name.clone() });
                 }
             }
         }
@@ -200,15 +215,15 @@ pub fn list() -> Vec<App> {
         let all = processes();
         let me = std::process::id();
         let mut apps: BTreeMap<String, App> = BTreeMap::new();
-        for (pid, playing) in sessions().unwrap_or_default() {
-            let Some(root) = owner(pid, &all).filter(|&r| r != me) else { continue };
+        for session in sessions(eRender).unwrap_or_default() {
+            let Some(root) = owner(session.pid, &all).filter(|&r| r != me) else { continue };
             let exe = all[&root].exe.clone();
             let app = apps.entry(exe.clone()).or_insert_with(|| App {
                 bundle_id: exe.clone(),
                 name: name_of(root, &exe),
                 playing: false,
             });
-            app.playing |= playing;
+            app.playing |= session.active;
         }
         let mut apps: Vec<App> = apps.into_values().collect();
         apps.sort_by_key(|a| (!a.playing, a.name.to_lowercase()));
@@ -216,6 +231,18 @@ pub fn list() -> Vec<App> {
     })
     .join()
     .unwrap_or_default()
+}
+
+/// The apps hearing a microphone now, other than this one, each with the microphone.
+pub(crate) fn microphones_open() -> Vec<(String, String)> {
+    let _com = Com::init();
+    hearing(&sessions(eCapture).unwrap_or_default(), &processes(), std::process::id())
+}
+
+fn hearing(sessions: &[Session], all: &HashMap<u32, Process>, me: u32) -> Vec<(String, String)> {
+    let active = sessions.iter().filter(|s| s.active);
+    let owned = active.filter_map(|s| Some((owner(s.pid, all).filter(|&r| r != me)?, &s.device)));
+    owned.map(|(root, device)| (all[&root].exe.clone(), device.clone())).collect()
 }
 
 /// The process to listen to (or, for the whole system, to leave out); `None` while the app isn't running.
@@ -227,8 +254,8 @@ fn process_of(target: &Target) -> Option<u32> {
     roots.sort_unstable();
     if roots.len() > 1 {
         // the one playing, if one is
-        let playing: Vec<u32> =
-            sessions().unwrap_or_default().into_iter().filter(|s| s.1).filter_map(|s| owner(s.0, &all)).collect();
+        let sessions = sessions(eRender).unwrap_or_default();
+        let playing: Vec<u32> = sessions.iter().filter(|s| s.active).filter_map(|s| owner(s.pid, &all)).collect();
         roots.sort_by_key(|r| !playing.contains(r));
     }
     roots.first().copied()
@@ -498,6 +525,26 @@ mod tests {
         assert_eq!(owner(31, &all), Some(31), "an app started from another is its own");
         assert_eq!(owner(40, &all), Some(40));
         assert_eq!(owner(77, &all), None);
+    }
+
+    #[test]
+    fn the_apps_that_hear_are_told_with_their_microphones() {
+        let all = tree(&[
+            (4, 0, "explorer.exe"),
+            (10, 4, "ms-teams.exe"),
+            (11, 10, "msedgewebview2.exe"),
+            (20, 4, "chrome.exe"),
+            (21, 20, "chrome.exe"),
+            (30, 4, "transcriber.exe"),
+        ]);
+        let session = |pid, active, device: &str| Session { pid, active, device: device.into() };
+        let sessions = [
+            session(11, true, "{a}"),  // Teams, through its web view
+            session(21, false, "{a}"), // it isn't hearing, only could
+            session(30, true, "{b}"),  // this app, which isn't a call
+            session(99, true, "{b}"),  // it has ended meanwhile
+        ];
+        assert_eq!(hearing(&sessions, &all, 30), [("ms-teams.exe".to_owned(), "{a}".to_owned())]);
     }
 
     #[test]

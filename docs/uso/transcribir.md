@@ -33,8 +33,7 @@ configurar nada: si la app que grabas está usando el micrófono, Transcriber lo
 - Tus frases salen como «Yo». Puedes poner tu nombre en Ajustes › General.
 - La barra de grabación dice «también tu voz». El botón del micrófono, a su lado, la quita o la vuelve a incluir.
 - Para no incluirla nunca, desactiva «Incluir mi voz en las llamadas» en Ajustes › General.
-- La primera vez, macOS pide permiso para el micrófono.
-- En [Windows](../windows.md) todavía no: se graba solo a los demás.
+- La primera vez, macOS pide permiso para el micrófono. Windows no pregunta: se permite en su [configuración](../windows.md).
 
 **Silenciarte en la llamada no siempre te silencia en Transcriber.** Algunas apps siguen usando el micrófono mientras estás en silencio.
 Para decir algo que no quieras grabar, usa el botón de Transcriber.

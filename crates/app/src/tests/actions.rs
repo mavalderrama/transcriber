@@ -467,11 +467,6 @@ fn the_users_voice_and_name_are_set(cx: &mut TestAppContext) {
     let _turn = library();
     let mut s = Screen::open(cx, true);
     let page = s.open_settings(Page::General);
-    if !cfg!(target_os = "macos") {
-        // only macOS says which app has the microphone open: there are no calls to be heard in, nor a name for them
-        assert!(s.with(|window, _| window.try_find("my-voice").is_none()));
-        return;
-    }
     s.click("my-voice");
     assert!(!s.with(|_, cx| settings::get(cx).my_voice));
     s.click("my-voice");

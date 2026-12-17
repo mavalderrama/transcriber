@@ -7,7 +7,7 @@ publish.workspace = true
 [features]
 # Lets TRANSCRIBER_SNAPSHOT=<png> save a picture of the window and quit, to check the UI without screen access.
 snapshot = ["gpui-kit/test-support", "dep:tokio"]
-# Runs the models on the GPU through Vulkan, on Windows; it needs the Vulkan SDK to build.
+# Runs the models on the GPU through Vulkan on Windows, if the computer has one; it needs the Vulkan SDK to build.
 vulkan = ["transcriber-engine/vulkan"]
 
 [dependencies]
@@ -50,6 +50,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Time",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

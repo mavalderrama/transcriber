@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Sends one tab's sound to the Transcriber app on this Mac."
+    "message": "Sends one tab's sound to the Transcriber app on this computer."
   },
   "start": {
     "message": "Transcribe this tab"

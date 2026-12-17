@@ -7,6 +7,8 @@ mod i18n;
 mod link;
 mod measure;
 mod naming;
+#[cfg(any(windows, test))]
+mod one;
 mod outside;
 mod platform;
 mod settings;
@@ -275,6 +277,9 @@ fn first_size() -> Size<Pixels> {
 }
 
 fn main() {
+    // for as long as the app is open
+    #[cfg(windows)]
+    let Some(_place) = platform::take_place() else { return };
     let app = gpui_kit::application().with_assets(ui::assets::Assets);
     app.on_open_urls(|links| link::OPENED.lock().unwrap_or_else(|e| e.into_inner()).extend(links));
     if platform::reset_key_is_held() {
